@@ -15,8 +15,8 @@ var useCmd = &cobra.Command{
 	Use:   "use <environment>",
 	Short: "Sets the default environment",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		environment.UseHandler(args[0])
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return environment.UseHandler(args[0])
 	},
 }
 

@@ -46,7 +46,9 @@ var logger = utils.GetGlobalLogger()
 // ==========================
 func LoginHandler() error {
 	utils.CheckUpdateEnvironment()
-	utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax)
+	if err := utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax); err != nil {
+		return err
+	}
 
 	verifier, challenge := generatePKCE()
 	state := randomString(32)
@@ -108,7 +110,9 @@ func LoginHandler() error {
 // environments such as CI jobs or containers.
 func PatLoginHandler(pat string) error {
 	utils.CheckUpdateEnvironment()
-	utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax)
+	if err := utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax); err != nil {
+		return err
+	}
 
 	tokenURL := viper.GetString(keys.OAuth2TokenEndpoint)
 	if tokenURL == "" {

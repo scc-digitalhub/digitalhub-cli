@@ -6,18 +6,21 @@ package environment
 
 import (
 	"log"
-	"os"
 
 	"dhcli/handlers/utils"
 )
 
-func RemoveHandler(env string) {
+func RemoveHandler(env string) error {
 	sectionName := env
 
-	cfg := utils.LoadIni(false)
+	cfg, err := utils.LoadIni(false)
+	if err != nil {
+		return err
+	}
 	if !cfg.HasSection(sectionName) {
+		// Nothing to remove: not an error.
 		log.Printf("Specified environment does not exist.\n")
-		os.Exit(0)
+		return nil
 	}
 
 	cfg.DeleteSection(sectionName)
@@ -27,6 +30,9 @@ func RemoveHandler(env string) {
 		defaultSection.DeleteKey("current_environment")
 	}
 
-	utils.SaveIni(cfg)
+	if err := utils.SaveIni(cfg); err != nil {
+		return err
+	}
 	log.Printf("'%v' has been removed.\n", sectionName)
+	return nil
 }

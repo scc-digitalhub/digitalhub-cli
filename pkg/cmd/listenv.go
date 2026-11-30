@@ -14,8 +14,8 @@ import (
 var listEnvCmd = &cobra.Command{
 	Use:   "list-env",
 	Short: "List available environments",
-	Run: func(cmd *cobra.Command, args []string) {
-		environment.ListEnvHandler()
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return environment.ListEnvHandler()
 	},
 }
 

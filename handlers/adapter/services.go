@@ -30,7 +30,9 @@ func ListServicesHandler(env string, output string, project string, name string,
 	endpoint := "runs"
 
 	utils.CheckUpdateEnvironment()
-	utils.CheckApiLevel(keys.ApiLevelKey, keys.ListMin, keys.ListMax)
+	if err := utils.CheckApiLevel(keys.ApiLevelKey, keys.ListMin, keys.ListMax); err != nil {
+		return err
+	}
 	if err := utils.CheckCredentials(); err != nil {
 		return err
 	}
