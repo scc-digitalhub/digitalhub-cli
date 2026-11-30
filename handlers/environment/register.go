@@ -14,6 +14,8 @@ import (
 
 	"dhcli/handlers/utils"
 	"dhcli/keys"
+
+	"gopkg.in/ini.v1"
 )
 
 func RegisterHandler(env string, endpoint string, force bool) error {
@@ -40,6 +42,7 @@ func RegisterHandler(env string, endpoint string, force bool) error {
 	}
 
 	// 2. Check for endpoint conflict before clearing section
+	endpointChanged := false
 	if cfg.HasSection(env) {
 		existingSection := cfg.Section(env)
 		if existingSection.HasKey(keys.DhCoreEndpoint) {
@@ -47,19 +50,26 @@ func RegisterHandler(env string, endpoint string, force bool) error {
 			// Normalize both endpoints by removing trailing slashes for comparison
 			normalizedExisting := strings.TrimSuffix(existingEndpoint, "/")
 			normalizedNew := strings.TrimSuffix(endpoint, "/")
-			if normalizedExisting != normalizedNew && !force {
+			endpointChanged = normalizedExisting != normalizedNew
+			if endpointChanged && !force {
 				return fmt.Errorf("environment '%v' already exists with different endpoint: %v (new: %v). Use --force to override", env, existingEndpoint, endpoint)
 			}
 		}
-		if force {
-			log.Printf("Section '%v' already exists, overwriting (--force).\n", env)
+		if endpointChanged {
+			log.Printf("Section '%v' already exists with a different endpoint, replacing it (--force).\n", env)
 		} else {
-			log.Printf("Section '%v' already exists, will be overwritten.\n", env)
+			log.Printf("Section '%v' already exists, refreshing its configuration and keeping any stored credentials.\n", env)
 		}
 	}
 
-	// 3. Clear section if it exists
+	// 3. Clear section if it exists, keeping the stored credentials unless the
+	// endpoint changed: they must never be sent to a different server.
 	section := cfg.Section(env)
+	credentials := credentialValues(section)
+	if endpointChanged && len(credentials) > 0 {
+		log.Printf("Endpoint changed: stored credentials for '%v' were removed, run 'dhcli login' again.\n", env)
+		credentials = nil
+	}
 	for _, k := range section.Keys() {
 		section.DeleteKey(k.Name())
 	}
@@ -105,6 +115,11 @@ func RegisterHandler(env string, endpoint string, force bool) error {
 	// 8. Add ini_source
 	section.NewKey(keys.IniSource, "well-known")
 
+	// Restore the credentials kept in step 3
+	for name, value := range credentials {
+		section.Key(name).SetValue(value)
+	}
+
 	// 9. Set default as default environment if not already set
 	defaultSection := cfg.Section("DEFAULT")
 	if defaultSection.HasKey(keys.CurrentEnvironment) {
@@ -116,4 +131,28 @@ func RegisterHandler(env string, endpoint string, force bool) error {
 
 	log.Printf("'%v' registered.\n", env)
 	return nil
+}
+
+// credentialValues returns the credentials stored in an environment section:
+// every key named in credentials_list plus the fixed token, basic-auth and S3 keys.
+func credentialValues(section *ini.Section) map[string]string {
+	// HasKey first: Key() would create a missing key.
+	var listed []string
+	if section.HasKey(keys.CredentialsList) {
+		listed = utils.SplitCSV(section.Key(keys.CredentialsList).String())
+	}
+	names := append(listed,
+		keys.CredentialsList,
+		keys.DhCoreAccessToken, keys.DhCoreRefreshToken, keys.DhCoreIdToken, keys.DhCoreExpiresAt,
+		keys.DhCoreUser, keys.DhCorePassword,
+		keys.AwsAccessKeyId, keys.AwsSecretAccessKey, keys.AwsSessionToken,
+	)
+
+	credentials := map[string]string{}
+	for _, name := range names {
+		if section.HasKey(name) {
+			credentials[name] = section.Key(name).String()
+		}
+	}
+	return credentials
 }

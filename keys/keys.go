@@ -28,6 +28,9 @@ const (
 	OAuth2TokenEndpoint         = "oauth2_token_endpoint"
 	OAuth2AuthorizationEndpoint = "oauth2_authorization_endpoint"
 	OAuth2ScopesSupported       = "oauth2_scopes_supported"
+	AwsAccessKeyId              = "aws_access_key_id"
+	AwsSecretAccessKey          = "aws_secret_access_key"
+	AwsSessionToken             = "aws_session_token"
 
 	// API level the current version of the CLI was developed for
 	MinApiLevel = 10
