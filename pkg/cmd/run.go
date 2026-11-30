@@ -5,8 +5,6 @@
 package cmd
 
 import (
-	"log"
-
 	"dhcli/handlers/adapter"
 	"dhcli/pkg"
 	"dhcli/pkg/flags"
@@ -26,9 +24,9 @@ var runCmd = func() *cobra.Command {
 		Use:   "run <task>",
 		Short: "Runs a function",
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			project := utils.ResolveProject(*projectFlag.Value)
-			err := adapter.RunHandler(
+			return adapter.RunHandler(
 				pkg.Environment,
 				project,
 				*fnNameFlag.Value,
@@ -36,9 +34,6 @@ var runCmd = func() *cobra.Command {
 				*filePathFlag.Value,
 				args[0],
 			)
-			if err != nil {
-				log.Fatalf("Run failed: %v", err)
-			}
 		},
 	}
 

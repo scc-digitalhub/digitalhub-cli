@@ -6,7 +6,6 @@ package cmd
 
 import (
 	"errors"
-	"log"
 
 	"dhcli/handlers/adapter"
 	"dhcli/pkg"
@@ -33,14 +32,14 @@ var uploadCmd = func() *cobra.Command {
 			}
 			return nil
 		},
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			id := ""
 			if len(args) > 1 {
 				id = args[1]
 			}
 
 			project := utils.ResolveProject(*projectFlag.Value)
-			err := adapter.UploadHandler(
+			return adapter.UploadHandler(
 				pkg.Environment,
 				*inputFlag.Value,
 				project,
@@ -49,9 +48,6 @@ var uploadCmd = func() *cobra.Command {
 				*nameFlag.Value,
 				*verboseFlag.Value,
 			)
-			if err != nil {
-				log.Fatalf("Upload failed: %v", err)
-			}
 		},
 	}
 

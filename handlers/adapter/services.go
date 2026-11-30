@@ -6,10 +6,8 @@ package adapter
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"strings"
 	"text/tabwriter"
@@ -19,7 +17,6 @@ import (
 	crudsvc "github.com/scc-digitalhub/digitalhub-cli-sdk/sdk/services/crud"
 
 	"github.com/spf13/viper"
-	"sigs.k8s.io/yaml"
 
 	"dhcli/handlers/utils"
 	"dhcli/keys"
@@ -95,10 +92,10 @@ func ListServicesHandler(env string, output string, project string, name string,
 	case "short":
 		printShortServicesList(elements)
 	case "json":
-		printJSONServicesList(elements)
+		return utils.PrintJSONList(os.Stdout, elements)
 	case "yaml":
 		utils.PrintCommentForYaml(env, "runs", output, project, name, kind, state)
-		printYAMLServicesList(elements)
+		return utils.PrintYAMLList(os.Stdout, elements)
 	default:
 		return fmt.Errorf("unknown format: %s", format)
 	}
@@ -179,22 +176,4 @@ func printShortServicesList(resources []interface{}) {
 	}
 
 	w.Flush()
-}
-
-func printJSONServicesList(resources []interface{}) {
-	out, err := json.MarshalIndent(resources, "", "    ")
-	if err != nil {
-		log.Printf("Error serializing JSON: %v", err)
-		os.Exit(1)
-	}
-	fmt.Println(string(out))
-}
-
-func printYAMLServicesList(resources []interface{}) {
-	out, err := yaml.Marshal(resources)
-	if err != nil {
-		log.Printf("Error serializing YAML: %v", err)
-		os.Exit(1)
-	}
-	fmt.Println(string(out))
 }

@@ -6,7 +6,6 @@ package cmd
 
 import (
 	"errors"
-	"log"
 
 	"dhcli/handlers/adapter"
 	"dhcli/pkg"
@@ -35,14 +34,14 @@ var downloadCmd = func() *cobra.Command {
 			}
 			return nil
 		},
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			id := ""
 			if len(args) > 1 {
 				id = args[1]
 			}
 
 			project := utils.ResolveProject(*projectFlag.Value)
-			if err := adapter.DownloadHandler(
+			return adapter.DownloadHandler(
 				pkg.Environment,
 				*destinationFlag.Value,
 				*outFlag.Value,
@@ -51,9 +50,7 @@ var downloadCmd = func() *cobra.Command {
 				args[0],
 				id,
 				*verboseFlag.Value,
-			); err != nil {
-				log.Fatalf("Download failed: %v", err)
-			}
+			)
 		},
 	}
 
