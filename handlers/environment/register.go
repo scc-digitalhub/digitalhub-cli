@@ -18,7 +18,10 @@ import (
 	"gopkg.in/ini.v1"
 )
 
-func RegisterHandler(env string, endpoint string, force bool) error {
+// RegisterHandler registers the core instance at endpoint as environment env.
+// Re-registering an existing environment refreshes its config and keeps its
+// credentials; overwrite wipes the whole registration first.
+func RegisterHandler(env string, endpoint string, force bool, overwrite bool) error {
 	if endpoint == "" {
 		return fmt.Errorf("endpoint is required")
 	}
@@ -39,6 +42,13 @@ func RegisterHandler(env string, endpoint string, force bool) error {
 		if env == "" {
 			return fmt.Errorf("environment not specified and not defined in core configuration")
 		}
+	}
+
+	// With --overwrite, wipe the whole registration (config and credentials)
+	// and register the environment as new.
+	if overwrite && cfg.HasSection(env) {
+		cfg.DeleteSection(env)
+		log.Printf("Section '%v' wiped, including credentials (--overwrite).\n", env)
 	}
 
 	// 2. Check for endpoint conflict before clearing section
