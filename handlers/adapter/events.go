@@ -31,7 +31,7 @@ import (
 type wsNetConn struct {
 	conn    *websocket.Conn
 	readBuf []byte
-	debug   bool
+	trace   bool // log raw frames; they carry the bearer token and event bodies
 }
 
 func (w *wsNetConn) Read(p []byte) (int, error) {
@@ -40,7 +40,7 @@ func (w *wsNetConn) Read(p []byte) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		if w.debug {
+		if w.trace {
 			utils.GetGlobalLogger().Debug("[STOMP] <<<\n" + string(msg))
 		}
 		w.readBuf = msg
@@ -51,7 +51,7 @@ func (w *wsNetConn) Read(p []byte) (int, error) {
 }
 
 func (w *wsNetConn) Write(p []byte) (int, error) {
-	if w.debug {
+	if w.trace {
 		utils.GetGlobalLogger().Debug("[STOMP] >>>\n" + string(p))
 	}
 	err := w.conn.WriteMessage(websocket.BinaryMessage, p)
@@ -69,7 +69,8 @@ func (w *wsNetConn) SetReadDeadline(t time.Time) error  { return w.conn.SetReadD
 func (w *wsNetConn) SetWriteDeadline(t time.Time) error { return w.conn.SetWriteDeadline(t) }
 
 // stompLogger bridges the stomp.Logger interface to dhcli's global logger so
-// that STOMP library-internal errors appear in debug output when --debug is set.
+// that STOMP library-internal messages appear when --trace is set. They can
+// include whole frames, so they are not shown with --debug.
 type stompLogger struct{ l *utils.StepLogger }
 
 func (s stompLogger) Debugf(f string, v ...interface{}) { s.l.Debug(fmt.Sprintf("[STOMP] "+f, v...)) }
@@ -117,7 +118,7 @@ func EventsHandler(env string, output string, project string, name string, resou
 	if err != nil {
 		return fmt.Errorf("WebSocket dial failed: %w", err)
 	}
-	netConn := &wsNetConn{conn: wsConn, debug: utils.GetDebugHTTPClient() != nil}
+	netConn := &wsNetConn{conn: wsConn, trace: utils.IsTraceMode()}
 
 	// STOMP connect.
 	stompOpts := []func(*stomp.Conn) error{
@@ -125,7 +126,7 @@ func EventsHandler(env string, output string, project string, name string, resou
 		stomp.ConnOpt.AcceptVersion(stomp.V12),
 		stomp.ConnOpt.HeartBeat(10*time.Second, 10*time.Second),
 	}
-	if utils.GetDebugHTTPClient() != nil {
+	if utils.IsTraceMode() {
 		stompOpts = append(stompOpts, stomp.ConnOpt.Logger(stompLogger{utils.GetGlobalLogger()}))
 	}
 	stompConn, err := stomp.Connect(netConn, stompOpts...)

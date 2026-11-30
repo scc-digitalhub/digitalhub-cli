@@ -133,9 +133,12 @@ dhcli extension create -p my-project -f extension.yaml dataitem my-dataitem
 dhcli extension get -p my-project dataitem my-dataitem extension-id
 ```
 
-Root flags `-v, --verbose` enable verbose output and `--debug` enables HTTP
-debug logging. Use `--help` on any command for the flags applicable to that
-command.
+Root flags `-v, --verbose` enable verbose output. `--debug` logs each HTTP
+request's method, URL path and response status, without headers, query strings
+or bodies, so its output is safe to share. `--trace` logs full HTTP requests and
+responses, including headers, query strings, bodies and **credentials**; do not
+share its output. If both are given, `--trace` wins. Use `--help` on any command
+for the flags applicable to that command.
 
 
 ## Version-pinned agent workspace
