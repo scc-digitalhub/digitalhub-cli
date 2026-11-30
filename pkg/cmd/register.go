@@ -4,8 +4,6 @@
 package cmd
 
 import (
-	"log"
-
 	"dhcli/handlers/environment"
 	"dhcli/pkg"
 	"dhcli/pkg/flags"
@@ -21,12 +19,10 @@ var registerCmd = func() *cobra.Command {
 		Use:   "register <endpoint>",
 		Short: "Register the configuration of a core instance",
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			endpoint := args[0]
 
-			if err := environment.RegisterHandler(pkg.Environment, endpoint, *forceFlag.Value, *overwriteFlag.Value); err != nil {
-				log.Fatalf("Registration failed: %v", err)
-			}
+			return environment.RegisterHandler(pkg.Environment, endpoint, *forceFlag.Value, *overwriteFlag.Value)
 		},
 	}
 

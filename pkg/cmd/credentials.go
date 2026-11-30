@@ -5,8 +5,6 @@
 package cmd
 
 import (
-	"log"
-
 	"dhcli/handlers/config"
 	"dhcli/pkg"
 	"dhcli/pkg/flags"
@@ -21,11 +19,8 @@ var credentialsCmd = func() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "credentials",
 		Short: "Print current environment credentials (secret values)",
-		Run: func(cmd *cobra.Command, args []string) {
-			err := config.CredentialsHandler(*outFlag.Value, *providerFlag.Value)
-			if err != nil {
-				log.Fatalf("Credentials failed: %v", err)
-			}
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return config.CredentialsHandler(*outFlag.Value, *providerFlag.Value)
 		},
 	}
 

@@ -5,8 +5,6 @@
 package cmd
 
 import (
-	"log"
-
 	"dhcli/handlers/config"
 	"dhcli/pkg"
 	"dhcli/pkg/flags"
@@ -21,11 +19,8 @@ var configCmd = func() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
 		Short: "Print current environment configuration (non-secret values)",
-		Run: func(cmd *cobra.Command, args []string) {
-			err := config.ConfigHandler(*outFlag.Value, *providerFlag.Value)
-			if err != nil {
-				log.Fatalf("Config failed: %v", err)
-			}
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return config.ConfigHandler(*outFlag.Value, *providerFlag.Value)
 		},
 	}
 

@@ -5,7 +5,6 @@
 package cmd
 
 import (
-	"log"
 	"os"
 
 	"dhcli/handlers/auth"
@@ -23,7 +22,7 @@ var loginCmd = func() *cobra.Command {
 		Use:   "login",
 		Short: "Log in to a given environment",
 		Long:  "Authenticate the user using OAuth2 PKCE flow with the specified environment. Use --pat (or env DHCORE_PERSONAL_ACCESS_TOKEN / DHCORE_PAT) for non-interactive token exchange.",
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			pat := *patFlag.Value
 			if pat == "" {
 				pat = os.Getenv("DHCORE_PERSONAL_ACCESS_TOKEN")
@@ -33,15 +32,9 @@ var loginCmd = func() *cobra.Command {
 			}
 
 			if pat != "" {
-				if err := auth.PatLoginHandler(pat); err != nil {
-					log.Fatalf("Login failed: %v", err)
-				}
-				return
+				return auth.PatLoginHandler(pat)
 			}
-
-			if err := auth.LoginHandler(); err != nil {
-				log.Fatalf("Login failed: %v", err)
-			}
+			return auth.LoginHandler()
 		},
 	}
 
