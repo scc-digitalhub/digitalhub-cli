@@ -232,7 +232,7 @@ func eventMatchesProject(event map[string]interface{}, project string) bool {
 }
 
 // printEvent marshals the record from the event envelope and delegates to
-// the same printShort / printJson / printYaml used by GetHandler.
+// the same utils.PrintShort / PrintJSON / PrintYAML used by the get commands.
 func printEvent(event map[string]interface{}, format string) error {
 	record := eventRecord(event)
 
@@ -241,18 +241,18 @@ func printEvent(event map[string]interface{}, format string) error {
 		return err
 	}
 
-	// Pass a non-empty id so printJson/printYaml skip the GetFirstIfList path
+	// Pass a non-empty id so PrintJSON/PrintYAML skip the GetFirstIfList path
 	// (the record is already a single object, not a paginated list).
 	id := fmt.Sprintf("%v", record["id"])
 
 	switch format {
 	case "json":
-		return printJson(id, src, false)
+		return utils.PrintJSON(os.Stdout, id, src, false)
 	case "yaml":
 		fmt.Println("---")
-		return printYaml(id, src)
+		return utils.PrintYAML(os.Stdout, id, src)
 	default:
-		err = printShort(src)
+		err = utils.PrintShort(os.Stdout, src)
 		if err == nil {
 			fmt.Println("---")
 		}
