@@ -14,6 +14,7 @@ import (
 	"dhcli/keys"
 
 	"github.com/spf13/viper"
+	"gopkg.in/ini.v1"
 )
 
 // authMode describes how the current environment is authenticated.
@@ -112,6 +113,49 @@ func CheckCredentials() error {
 	default: // authModePublic
 		return nil // no credentials to renew; let the real call fail
 	}
+}
+
+// RefreshTokens renews the access token for a long-running command. Unlike
+// DoRefresh it first checks the ini file: another dhcli process may already
+// have refreshed, and when refresh tokens rotate the copy held in memory is
+// then no longer valid. Tokens found there are adopted, and the grant is
+// skipped when they are still fresh.
+func RefreshTokens() error {
+	if adoptStoredTokens() {
+		return nil
+	}
+	return DoRefresh()
+}
+
+// adoptStoredTokens loads the tokens of the current environment from the ini
+// file into Viper when they are newer than the ones in memory. It returns
+// true when the adopted access token is still valid for more than a minute.
+func adoptStoredTokens() bool {
+	cfg, err := ini.Load(GetIniPath())
+	if err != nil {
+		return false
+	}
+	env := viper.GetString(keys.CurrentEnvironment)
+	if env == "" || !cfg.HasSection(env) {
+		return false
+	}
+	sec := cfg.Section(env)
+
+	stored, err := time.Parse(time.RFC3339, sec.Key(keys.DhCoreExpiresAt).String())
+	if err != nil || sec.Key(keys.DhCoreAccessToken).String() == "" {
+		return false
+	}
+	if current, err := time.Parse(time.RFC3339, viper.GetString(keys.DhCoreExpiresAt)); err == nil && !stored.After(current) {
+		return false
+	}
+
+	for _, k := range []string{keys.DhCoreAccessToken, keys.DhCoreRefreshToken, keys.DhCoreIdToken, keys.DhCoreExpiresAt} {
+		if v := sec.Key(k).String(); v != "" {
+			viper.Set(k, v)
+		}
+	}
+	logger.Debug("Adopted newer tokens from the ini file")
+	return time.Until(stored) > time.Minute
 }
 
 // DoRefresh performs a refresh_token grant against the OAuth2 token endpoint

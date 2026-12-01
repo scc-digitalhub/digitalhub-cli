@@ -85,6 +85,7 @@ type portForwardTargetKey struct{}
 type portForwardTarget struct {
 	basePath string // TrimSuffix(baseURL.Path, "/")
 	host     string // hostname[:port] of the service (for X-Proxy-Host)
+	token    string // access token valid when the request was accepted
 }
 
 // StartPortForward starts a local HTTP port-forward on the given port that
@@ -108,21 +109,23 @@ func StartPortForward(ctx context.Context, project string, runID string, localPo
 
 	logger.Step(fmt.Sprintf("Using proxy %s", proxyURL.String()))
 
-	// Get authorization token
-	authToken := viper.GetString(keys.DhCoreAccessToken)
-	if authToken == "" {
-		return fmt.Errorf("authorization token not available")
-	}
-
 	// Resolved host header value for the remote proxy (constant for lifetime)
 	proxyHost := proxyURL.Hostname()
 	if proxyURL.Port() != "" {
 		proxyHost = proxyURL.Hostname() + ":" + proxyURL.Port()
 	}
 
-	// ServiceInfo cache, guarded by mu
+	// ServiceInfo cache and token source, guarded by mu. The lock also
+	// serializes every Viper access made while serving (Viper is not
+	// goroutine-safe and a token refresh writes to it).
 	service := &ServiceInfo{}
+	tokens := newTokenSource()
 	var mu sync.Mutex
+
+	// Renew the access token up front if it is missing or about to expire
+	if _, err := tokens.Token(); err != nil {
+		return fmt.Errorf("authorization token not available: %w", err)
+	}
 
 	if err := refreshServiceInfo(service, project, runID); err != nil {
 		return err
@@ -167,7 +170,7 @@ func StartPortForward(ctx context.Context, project string, runID string, localPo
 			pr.Out.Header.Set("X-Proxy-Host", target.host)
 
 			// Authenticate with the remote proxy
-			pr.Out.Header.Set("Authorization", fmt.Sprintf("Bearer %s", authToken))
+			pr.Out.Header.Set("Authorization", fmt.Sprintf("Bearer %s", target.token))
 		},
 		Transport: httpTransport,
 		// FlushInterval -1 means flush immediately after each write, which is
@@ -179,6 +182,14 @@ func StartPortForward(ctx context.Context, project string, runID string, localPo
 	// (returning a proper HTTP error on failure), then hand off to ReverseProxy.
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
+		// Renew the access token ahead of its expiry. The request is sent
+		// once with the token valid at this point and never retried.
+		authToken, err := tokens.Token()
+		if err != nil {
+			mu.Unlock()
+			http.Error(w, fmt.Sprintf("Failed to refresh access token: %v", err), 502)
+			return
+		}
 		if time.Since(service.FetchedAt) > cacheRefreshInterval {
 			if err := refreshServiceInfo(service, project, runID); err != nil {
 				mu.Unlock()
@@ -198,6 +209,7 @@ func StartPortForward(ctx context.Context, project string, runID string, localPo
 		target := portForwardTarget{
 			basePath: strings.TrimSuffix(baseURLParsed.Path, "/"),
 			host:     svcInfo.Host,
+			token:    authToken,
 		}
 		r = r.WithContext(context.WithValue(r.Context(), portForwardTargetKey{}, target))
 		rp.ServeHTTP(w, r)
