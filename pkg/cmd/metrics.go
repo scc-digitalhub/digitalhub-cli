@@ -5,8 +5,6 @@
 package cmd
 
 import (
-	"log"
-
 	"dhcli/handlers/adapter"
 	"dhcli/pkg"
 	"dhcli/pkg/flags"
@@ -25,8 +23,8 @@ var metricsCmd = func() *cobra.Command {
 		Short: "Read resource metrics",
 		Long:  "Read resource metrics. Use subcommands 'project' or 'run' for scoped metrics; omit for instance-wide metrics.",
 		Args:  cobra.NoArgs,
-		Run: func(cmd *cobra.Command, args []string) {
-			err := adapter.MetricsHandler(
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return adapter.MetricsHandler(
 				pkg.Environment,
 				*outFlag.Value,
 				"",
@@ -34,9 +32,6 @@ var metricsCmd = func() *cobra.Command {
 				"",
 				*followFlag.Value,
 			)
-			if err != nil {
-				log.Fatalf("Failed: %v", err)
-			}
 		},
 	}
 
@@ -55,13 +50,13 @@ var metricsProjectCmd = func() *cobra.Command {
 		Use:   "project [name]",
 		Short: "Read project resource metrics",
 		Args:  cobra.RangeArgs(0, 1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			project := *projectFlag.Value
 			if len(args) > 0 {
 				project = args[0]
 			}
 			project = utils.ResolveProject(project)
-			err := adapter.MetricsHandler(
+			return adapter.MetricsHandler(
 				pkg.Environment,
 				*outFlag.Value,
 				project,
@@ -69,9 +64,6 @@ var metricsProjectCmd = func() *cobra.Command {
 				"",
 				*followFlag.Value,
 			)
-			if err != nil {
-				log.Fatalf("Failed: %v", err)
-			}
 		},
 	}
 
@@ -91,9 +83,9 @@ var metricsRunCmd = func() *cobra.Command {
 		Use:   "run <id>",
 		Short: "Read run resource metrics",
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			project := utils.ResolveProject(*projectFlag.Value)
-			err := adapter.MetricsHandler(
+			return adapter.MetricsHandler(
 				pkg.Environment,
 				*outFlag.Value,
 				project,
@@ -101,9 +93,6 @@ var metricsRunCmd = func() *cobra.Command {
 				args[0],
 				*followFlag.Value,
 			)
-			if err != nil {
-				log.Fatalf("Failed: %v", err)
-			}
 		},
 	}
 

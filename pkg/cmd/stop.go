@@ -5,8 +5,6 @@
 package cmd
 
 import (
-	"log"
-
 	"dhcli/handlers/adapter"
 	"dhcli/pkg"
 	"dhcli/pkg/flags"
@@ -23,16 +21,13 @@ var stopCmd = func() *cobra.Command {
 		Use:   "stop <id>",
 		Short: "Stop a run",
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			project := utils.ResolveProject(*projectFlag.Value)
-			err := adapter.StopHandler(
+			return adapter.StopHandler(
 				pkg.Environment,
 				project,
 				args[0],
 			)
-			if err != nil {
-				log.Fatalf("Failed: %v", err)
-			}
 		},
 	}
 

@@ -29,7 +29,10 @@ func RegisterHandler(env string, endpoint string, force bool, overwrite bool) er
 		endpoint += "/"
 	}
 
-	cfg := utils.LoadIni(true)
+	cfg, err := utils.LoadIni(true)
+	if err != nil {
+		return err
+	}
 
 	// 1. Fetch core config
 	config, err := utils.FetchConfig(endpoint + ".well-known/configuration")
@@ -137,7 +140,9 @@ func RegisterHandler(env string, endpoint string, force bool, overwrite bool) er
 	}
 	defaultSection.NewKey(keys.CurrentEnvironment, env)
 
-	utils.SaveIni(cfg)
+	if err := utils.SaveIni(cfg); err != nil {
+		return err
+	}
 
 	log.Printf("'%v' registered.\n", env)
 	return nil

@@ -5,8 +5,6 @@
 package cmd
 
 import (
-	"log"
-
 	"dhcli/handlers/adapter"
 	"dhcli/pkg"
 	"dhcli/pkg/flags"
@@ -29,18 +27,16 @@ var servicesCmd = func() *cobra.Command {
 		Use:   "services",
 		Short: "List services (runs with action=serve)",
 		Args:  cobra.NoArgs,
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			project := utils.ResolveProject(*projectFlag.Value)
-			if err := adapter.ListServicesHandler(
+			return adapter.ListServicesHandler(
 				pkg.Environment,
 				*outFlag.Value,
 				project,
 				*nameFlag.Value,
 				*kindFlag.Value,
 				*stateFlag.Value,
-			); err != nil {
-				log.Fatalf("Services list failed: %v", err)
-			}
+			)
 		},
 	}
 

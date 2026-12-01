@@ -49,24 +49,27 @@ func GetIniPath() string {
 	return iniPath + string(os.PathSeparator) + keys.IniName
 }
 
-func LoadIni(createOnMissing bool) *ini.File {
+// LoadIni loads the INI file. With createOnMissing, a missing file yields an
+// empty configuration; a file that exists but cannot be read is always an error,
+// so it is never replaced.
+func LoadIni(createOnMissing bool) (*ini.File, error) {
 	cfg, err := ini.Load(GetIniPath())
 	if err != nil {
 		// Only a missing file may be replaced; an unreadable one would lose every environment.
-		if !createOnMissing || !os.IsNotExist(err) {
-			logger.Error(fmt.Sprintf("Failed to read ini file: %v", err))
-			os.Exit(1)
+		if createOnMissing && os.IsNotExist(err) {
+			return ini.Empty(), nil
 		}
-		return ini.Empty()
+		return nil, fmt.Errorf("read ini file: %w", err)
 	}
-	return cfg
+	return cfg, nil
 }
 
-func SaveIni(cfg *ini.File) {
+// SaveIni writes the INI file.
+func SaveIni(cfg *ini.File) error {
 	if err := cfg.SaveTo(GetIniPath()); err != nil {
-		logger.Error(fmt.Sprintf("Failed to update ini file: %v", err))
-		os.Exit(1)
+		return fmt.Errorf("update ini file: %w", err)
 	}
+	return nil
 }
 
 func ReflectValue(v interface{}) string {
@@ -107,15 +110,14 @@ func TranslateFormat(format string) string {
 	}
 }
 
-func TranslateEndpoint(resource string) string {
+// TranslateEndpoint returns the canonical plural name of a resource or alias.
+func TranslateEndpoint(resource string) (string, error) {
 	for key, val := range keys.Resources {
 		if key == resource || slices.Contains(val, resource) {
-			return key
+			return key, nil
 		}
 	}
-	logger.Error(fmt.Sprintf("Resource '%v' is not supported.", resource))
-	os.Exit(1)
-	return ""
+	return "", fmt.Errorf("resource '%v' is not supported", resource)
 }
 
 func GetFirstIfList(m map[string]interface{}) (map[string]interface{}, error) {
@@ -129,22 +131,22 @@ func GetFirstIfList(m map[string]interface{}) (map[string]interface{}, error) {
 	return m, nil
 }
 
-func WaitForConfirmation(msg string) {
+// WaitForConfirmation asks msg until the user answers y or n, and reports
+// whether to proceed.
+func WaitForConfirmation(msg string) (bool, error) {
 	for {
 		buf := bufio.NewReader(os.Stdin)
 		log.Printf("%s", msg)
 		userInput, err := buf.ReadBytes('\n')
 		if err != nil {
-			log.Printf("Error in reading user input: %v\n", err)
-			os.Exit(1)
+			return false, fmt.Errorf("error in reading user input: %w", err)
 		}
 		yn := strings.TrimSpace(string(userInput))
 		switch strings.ToLower(yn) {
 		case "y", "":
-			return
+			return true, nil
 		case "n":
-			log.Println("Cancelling.")
-			os.Exit(0)
+			return false, nil
 		default:
 			log.Println("Invalid input, must be y or n")
 		}
@@ -158,19 +160,19 @@ func PrintCommentForYaml(args ...string) {
 	FprintCommentForYaml(os.Stdout, args...)
 }
 
-func CheckApiLevel(apiLevelKey string, min, max int) {
+// CheckApiLevel returns an error when the environment's API level is missing
+// or outside [min, max]; 0 means no bound.
+func CheckApiLevel(apiLevelKey string, min, max int) error {
 	logger.Info(fmt.Sprintf("Checking API level for %v command...", viper.GetString(apiLevelKey)))
 
 	apiLevelStr := viper.GetString(apiLevelKey)
 	if apiLevelStr == "" {
-		logger.Error("Unable to check compatibility, environment does not specify API level.")
-		os.Exit(1)
+		return errors.New("unable to check compatibility, environment does not specify API level")
 	}
 
 	apiLevel, err := strconv.Atoi(apiLevelStr)
 	if err != nil {
-		logger.Error(fmt.Sprintf("API level %v is not an integer.", apiLevelStr))
-		os.Exit(1)
+		return fmt.Errorf("API level %v is not an integer", apiLevelStr)
 	}
 
 	inRange := true
@@ -188,9 +190,9 @@ func CheckApiLevel(apiLevelKey string, min, max int) {
 		if max != 0 {
 			interval = fmt.Sprintf("%s <= %v", interval, max)
 		}
-		logger.Error(fmt.Sprintf("API level %v is not within the supported interval: %v", apiLevel, interval))
-		os.Exit(1)
+		return fmt.Errorf("API level %v is not within the supported interval: %v", apiLevel, interval)
 	}
+	return nil
 }
 
 func GetStringValue(m map[string]interface{}, key string) string {

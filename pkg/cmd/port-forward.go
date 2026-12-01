@@ -7,7 +7,7 @@ package cmd
 import (
 	"context"
 	"errors"
-	"log"
+	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
@@ -34,33 +34,33 @@ var portForwardCmd = func() *cobra.Command {
 		Short: "Start local port-forward for a specific run",
 		Long:  "Starts a local port-forward that tunnels requests to the service URL resolved from the run resource, through the configured remote proxy with Authorization",
 		Args:  cobra.MaximumNArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			project := utils.ResolveProject(*projectFlag.Value)
 			if project == "" {
-				log.Fatalf("Project flag is mandatory (use --project flag or set PROJECT_NAME env variable)")
+				return errors.New("project flag is mandatory (use --project flag or set PROJECT_NAME env variable)")
 			}
 
 			if err := utils.RegisterIniCfgWithViper(pkg.Environment); err != nil {
-				log.Fatalf("Failed to load configuration: %v", err)
+				return fmt.Errorf("failed to load configuration: %w", err)
 			}
 
 			var runID string
 			if *functionFlag.Value != "" {
 				id, err := adapter.ResolveRunIDByFunctionName(project, *functionFlag.Value, "RUNNING", "serve")
 				if err != nil {
-					log.Fatalf("Failed to resolve run ID for function %q: %v", *functionFlag.Value, err)
+					return fmt.Errorf("failed to resolve run ID for function %q: %w", *functionFlag.Value, err)
 				}
 				runID = id
 			} else if *nameFlag.Value != "" {
 				id, err := adapter.ResolveRunIDByName(project, *nameFlag.Value, "RUNNING", "serve")
 				if err != nil {
-					log.Fatalf("Failed to resolve run ID for name %q: %v", *nameFlag.Value, err)
+					return fmt.Errorf("failed to resolve run ID for name %q: %w", *nameFlag.Value, err)
 				}
 				runID = id
 			} else if len(args) == 1 {
 				runID = args[0]
 			} else {
-				log.Fatalf("Either a run ID argument, --function or --name flag must be provided")
+				return errors.New("either a run ID argument, --function or --name flag must be provided")
 			}
 
 			// Parse local port
@@ -68,13 +68,13 @@ var portForwardCmd = func() *cobra.Command {
 			if *localPortFlag.Value != "" {
 				port, err := strconv.Atoi(*localPortFlag.Value)
 				if err != nil || port < 0 || port > 65535 {
-					log.Fatalf("Invalid local port: %s", *localPortFlag.Value)
+					return fmt.Errorf("invalid local port: %s", *localPortFlag.Value)
 				}
 				localPort = port
 			}
 
 			// Create a context that can be cancelled by signals
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancel(cmd.Context())
 			defer cancel()
 
 			// Handle shutdown signals
@@ -91,9 +91,10 @@ var portForwardCmd = func() *cobra.Command {
 			if err := proxy.StartPortForward(ctx, project, runID, localPort); err != nil {
 				// Graceful shutdown returns http.ErrServerClosed - this is expected
 				if !errors.Is(err, http.ErrServerClosed) {
-					log.Fatalf("Port-forward error: %v", err)
+					return fmt.Errorf("port-forward error: %w", err)
 				}
 			}
+			return nil
 		},
 	}
 

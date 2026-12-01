@@ -5,8 +5,6 @@
 package cmd
 
 import (
-	"log"
-
 	"dhcli/handlers/auth"
 	"dhcli/pkg"
 
@@ -18,10 +16,8 @@ var refreshCmd = func() *cobra.Command {
 		Use:   "refresh",
 		Short: "Refresh access token",
 		Long:  "Refresh the access token of a given environment.",
-		Run: func(cmd *cobra.Command, args []string) {
-			if err := auth.RefreshHandler(); err != nil {
-				log.Fatalf("Refresh failed: %v", err)
-			}
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return auth.RefreshHandler()
 		},
 	}
 

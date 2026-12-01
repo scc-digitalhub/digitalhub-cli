@@ -33,7 +33,14 @@ func Delete(ctx context.Context, _ io.Writer, e Entity, p DeleteParams) error {
 	}
 
 	if !p.Confirm {
-		utils.WaitForConfirmation(deletePrompt(e, p))
+		proceed, err := utils.WaitForConfirmation(deletePrompt(e, p))
+		if err != nil {
+			return err
+		}
+		if !proceed {
+			log.Println("Cancelling.")
+			return nil
+		}
 	}
 
 	err = svc.Delete(ctx, crudsvc.DeleteRequest{

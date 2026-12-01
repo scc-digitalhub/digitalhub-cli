@@ -35,7 +35,9 @@ func ExtensionHandler(ctx context.Context, out io.Writer, opts ExtensionOptions)
 	}
 
 	utils.CheckUpdateEnvironment()
-	utils.CheckApiLevel(keys.ApiLevelKey, keys.MinApiLevel, 0)
+	if err := utils.CheckApiLevel(keys.ApiLevelKey, keys.MinApiLevel, 0); err != nil {
+		return err
+	}
 	if err := utils.CheckCredentials(); err != nil {
 		return err
 	}

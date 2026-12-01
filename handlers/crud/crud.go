@@ -103,7 +103,9 @@ func (e Entity) headerName(typed string) string {
 // operation and returns a ready CRUD service.
 func prepare(ctx context.Context, minLevel, maxLevel int) (*crudsvc.CrudService, error) {
 	utils.CheckUpdateEnvironment()
-	utils.CheckApiLevel(keys.ApiLevelKey, minLevel, maxLevel)
+	if err := utils.CheckApiLevel(keys.ApiLevelKey, minLevel, maxLevel); err != nil {
+		return nil, err
+	}
 	if err := utils.CheckCredentials(); err != nil {
 		return nil, err
 	}

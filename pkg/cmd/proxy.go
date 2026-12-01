@@ -6,7 +6,8 @@ package cmd
 
 import (
 	"context"
-	"log"
+	"errors"
+	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
@@ -37,36 +38,36 @@ endpoint. The browser then communicates directly with the remote service.
 Unlike port-forward, no HTTP traffic is proxied through the CLI. This command
 is intended for browser access (WebSockets, SSE, cookies all work naturally).`,
 		Args: cobra.MaximumNArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			project := utils.ResolveProject(*projectFlag.Value)
 			if project == "" {
-				log.Fatalf("Project flag is mandatory (use --project flag or set PROJECT_NAME env variable)")
+				return errors.New("project flag is mandatory (use --project flag or set PROJECT_NAME env variable)")
 			}
 
 			if err := utils.RegisterIniCfgWithViper(pkg.Environment); err != nil {
-				log.Fatalf("Failed to load configuration: %v", err)
+				return fmt.Errorf("failed to load configuration: %w", err)
 			}
 
 			var runID string
 			if *functionFlag.Value != "" {
 				id, err := adapter.ResolveRunIDByFunctionName(project, *functionFlag.Value, "RUNNING", "serve")
 				if err != nil {
-					log.Fatalf("Failed to resolve run ID for function %q: %v", *functionFlag.Value, err)
+					return fmt.Errorf("failed to resolve run ID for function %q: %w", *functionFlag.Value, err)
 				}
 				runID = id
 			} else if *nameFlag.Value != "" {
 				id, err := adapter.ResolveRunIDByName(project, *nameFlag.Value, "RUNNING", "serve")
 				if err != nil {
-					log.Fatalf("Failed to resolve run ID for name %q: %v", *nameFlag.Value, err)
+					return fmt.Errorf("failed to resolve run ID for name %q: %w", *nameFlag.Value, err)
 				}
 				runID = id
 			} else if len(args) == 1 {
 				runID = args[0]
 			} else {
-				log.Fatalf("Either a run ID argument, --function or --name flag must be provided")
+				return errors.New("either a run ID argument, --function or --name flag must be provided")
 			}
 
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancel(cmd.Context())
 			defer cancel()
 
 			sigCh := make(chan os.Signal, 1)
@@ -79,8 +80,9 @@ is intended for browser access (WebSockets, SSE, cookies all work naturally).`,
 			}()
 
 			if err := proxy.StartBrowserProxy(ctx, project, runID); err != nil {
-				log.Fatalf("Proxy error: %v", err)
+				return fmt.Errorf("proxy error: %w", err)
 			}
+			return nil
 		},
 	}
 

@@ -15,8 +15,8 @@ var removeCmd = &cobra.Command{
 	Use:   "remove <environment>",
 	Short: "Remove an environment from the configuration",
 	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		environment.RemoveHandler(args[0])
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return environment.RemoveHandler(args[0])
 	},
 }
 

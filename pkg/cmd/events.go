@@ -5,8 +5,6 @@
 package cmd
 
 import (
-	"log"
-
 	"dhcli/handlers/adapter"
 	"dhcli/handlers/utils"
 	"dhcli/pkg"
@@ -35,7 +33,7 @@ With an optional ID argument the subscription is scoped to that specific object:
 
 Press Ctrl+C to disconnect.`,
 		Args: cobra.RangeArgs(1, 2),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			resource := args[0]
 			id := ""
 			if len(args) == 2 {
@@ -44,16 +42,14 @@ Press Ctrl+C to disconnect.`,
 
 			project := utils.ResolveProject(*projectFlag.Value)
 
-			if err := adapter.EventsHandler(
+			return adapter.EventsHandler(
 				pkg.Environment,
 				*outFlag.Value,
 				project,
 				*nameFlag.Value,
 				resource,
 				id,
-			); err != nil {
-				log.Fatalf("Failed: %v", err)
-			}
+			)
 		},
 	}
 
