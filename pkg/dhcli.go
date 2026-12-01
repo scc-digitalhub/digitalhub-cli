@@ -6,7 +6,6 @@ package pkg
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"slices"
 
@@ -84,8 +83,8 @@ func Execute() {
 	if version != "" {
 		opts = append(opts, fang.WithVersion(version))
 	}
+	// fang prints the error itself; printing it here again would duplicate it.
 	if err := fang.Execute(context.Background(), dhcli, opts...); err != nil {
-		_, _ = fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
