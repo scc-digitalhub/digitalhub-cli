@@ -15,6 +15,7 @@ import (
 
 var registerCmd = func() *cobra.Command {
 	forceFlag := flags.NewBoolFlag("force", "f", "override existing environment with different endpoint", false)
+	overwriteFlag := flags.NewBoolFlag("overwrite", "", "wipe the environment's config and credentials before registering", false)
 
 	cmd := &cobra.Command{
 		Use:   "register <endpoint>",
@@ -23,13 +24,14 @@ var registerCmd = func() *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			endpoint := args[0]
 
-			if err := environment.RegisterHandler(pkg.Environment, endpoint, *forceFlag.Value); err != nil {
+			if err := environment.RegisterHandler(pkg.Environment, endpoint, *forceFlag.Value, *overwriteFlag.Value); err != nil {
 				log.Fatalf("Registration failed: %v", err)
 			}
 		},
 	}
 
 	flags.AddFlag(cmd, &forceFlag)
+	flags.AddFlag(cmd, &overwriteFlag)
 
 	return cmd
 }()

@@ -52,7 +52,8 @@ func GetIniPath() string {
 func LoadIni(createOnMissing bool) *ini.File {
 	cfg, err := ini.Load(GetIniPath())
 	if err != nil {
-		if !createOnMissing {
+		// Only a missing file may be replaced; an unreadable one would lose every environment.
+		if !createOnMissing || !os.IsNotExist(err) {
 			logger.Error(fmt.Sprintf("Failed to read ini file: %v", err))
 			os.Exit(1)
 		}

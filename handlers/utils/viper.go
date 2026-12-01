@@ -7,6 +7,7 @@ package utils
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -34,6 +35,10 @@ func SetupViperEnv() {
 func PersistToIni(iniPath, envName string, additionalKeys []string) error {
 	cfg, err := ini.Load(iniPath)
 	if err != nil {
+		// Only a missing file may be replaced; an unreadable one would lose every environment.
+		if !os.IsNotExist(err) {
+			return fmt.Errorf("read ini file: %w", err)
+		}
 		cfg = ini.Empty()
 		cfg.Section("DEFAULT").Key(keys.CurrentEnvironment).SetValue(envName)
 	}
@@ -129,6 +134,9 @@ func RegisterIniCfgWithViper(optionalEnv ...string) error {
 
 	cfg, err := ini.Load(iniPath)
 	if err != nil {
+		if !os.IsNotExist(err) {
+			return fmt.Errorf("read ini file: %w", err)
+		}
 		logger.Warn("INI not found; Get information from Env variables")
 		envName, bootErr := bootstrapFromEnv(iniPath, optionalEnv...)
 		if bootErr != nil {
