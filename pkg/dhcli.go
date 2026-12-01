@@ -24,13 +24,13 @@ var dhcli = &cobra.Command{
 	Short: "dhcli is a tool for managing resource in core platform",
 	Long:  `dhcli is a command-line utility for downloading, uploading, and managing core platform entity`,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-		// Set logger mode and debug mode based on flags
-		verboseFlag := cmd.Flags().Lookup("verbose")
-		debugFlag := cmd.Flags().Lookup("debug")
+		// Set logger mode and debug/trace mode based on flags
+		isDebug, _ := cmd.Flags().GetBool("debug")
+		isTrace, _ := cmd.Flags().GetBool("trace")
+		isVerbose, _ := cmd.Flags().GetBool("verbose")
 
-		// Debug flag enables verbose mode automatically
-		isVerbose := (verboseFlag != nil && verboseFlag.Value.String() == "true") ||
-			(debugFlag != nil && debugFlag.Value.String() == "true")
+		// Debug and trace flags enable verbose mode automatically
+		isVerbose = isVerbose || isDebug || isTrace
 
 		if isVerbose {
 			utils.GetGlobalLogger().SetMode(utils.ModeVerbose)
@@ -38,8 +38,10 @@ var dhcli = &cobra.Command{
 			utils.GetGlobalLogger().SetMode(utils.ModeQuiet)
 		}
 
-		// Enable debug HTTP transport if flag is set
-		if debugFlag != nil && debugFlag.Value.String() == "true" {
+		// Enable the HTTP logging transport; trace takes precedence over debug
+		if isTrace {
+			utils.EnableTraceMode()
+		} else if isDebug {
 			utils.EnableDebugMode()
 		}
 
@@ -72,7 +74,8 @@ var dhcli = &cobra.Command{
 func init() {
 	// Add persistent verbose flag to root command
 	dhcli.PersistentFlags().BoolP("verbose", "v", false, "enable verbose output")
-	dhcli.PersistentFlags().Bool("debug", false, "enable HTTP debug logging")
+	dhcli.PersistentFlags().Bool("debug", false, "enable HTTP debug logging (request line and status only, no credentials)")
+	dhcli.PersistentFlags().Bool("trace", false, "enable full HTTP trace logging; prints credentials and full payloads, do not share the output")
 	dhcli.PersistentFlags().StringVarP(&Environment, "env", "e", "", "environment")
 }
 
