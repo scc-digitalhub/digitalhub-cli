@@ -34,8 +34,8 @@ metadata:
 spec:
   image: "<registry>/<org>/<image>:<tag>"
   image_pull_policy: Always
-  command: ["<entrypoint-binary>"]
-  args: ["<default-arg-1>"]
+  command: "<entrypoint-binary>"   # string, not a list
+  args: ["<default-arg-1>"]        # list of strings
 ```
 ```bash
 dhcli create functions -p <project> -f function.yaml
@@ -61,7 +61,7 @@ dhcli run container+job -p <project> -n <function-name> -f job-run.yaml
 ```
 
 ### Step 2B: Deploy as a Long-Lived HTTP Service (`container+serve`)
-Create `serve-run.yaml` specifying `service_ports` (`port` is the K8s Service port; `target_port` is the container listening port):
+Create `serve-run.yaml` specifying `service_ports` (`port` is the K8s Service port; `target_port` **must be the port the process actually listens on**, bound to `0.0.0.0`; check the framework default, e.g. Gradio `7860`, Streamlit `8501`):
 ```yaml
 spec:
   replicas: 1
@@ -72,6 +72,8 @@ spec:
   envs:
     - name: PORT
       value: "8000"
+    - name: PYTHONUNBUFFERED   # Python apps: otherwise stdout may never reach the logs
+      value: "1"
   secrets:
     - API_SECRET
   resources:
@@ -95,3 +97,16 @@ dhcli run container+serve -p <project> -n <function-name> -f serve-run.yaml
    ```bash
    dhcli port-forward -p <project> -f <function-name> -l 8000
    ```
+4. Read the application logs: `dhcli log` shows one container at a time and defaults to the init container. Use the container name printed on stderr:
+   ```bash
+   dhcli log <run-id> -p <project> -c c-containerserve-<run-id>
+   ```
+
+### Step 4: Open Web UIs in the Browser
+Service URLs are internal to the platform. To use a web UI (Gradio, Streamlit, dashboards) from your browser, let the CLI open an authenticated session through the platform proxy:
+```bash
+dhcli proxy -p <project> -f <function-name>     # or: dhcli proxy <run-id> -p <project>
+```
+Unlike `port-forward`, traffic does not flow through the CLI, so WebSockets, SSE and cookies work as in a normal browser session. Use `port-forward` for `curl` and scripts.
+- Bind the app to `0.0.0.0` on the `target_port`, and let it use relative URLs: do not hardcode a public URL.
+- Never use tunnelling options that publish the app on third-party domains (e.g. Gradio `share=True`).

@@ -11,7 +11,7 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
 ## 1. Golden Architectural Rules (Read Before Taking Any Action)
 
 1. **CLI-First Execution (`dhcli` + Core JSON Schemas)**:
-   - All host-side platform management, entity CRUD (`projects`, `functions`, `workflows`, `runs`, `dataitems`, `artifacts`, `models`, `logs`), S3 file transfers (`upload`, `download`), task execution (`run`), log inspection (`log`), and service exposure (`services`, `port-forward`) **MUST be performed using `dhcli` and declarative YAML manifests**.
+   - All host-side platform management, entity CRUD (`projects`, `functions`, `workflows`, `runs`, `dataitems`, `artifacts`, `models`), S3 file transfers (`upload`, `download`), task execution (`run`), log inspection (`log`), and service access (`services`, `port-forward`, `proxy`) **MUST be performed using `dhcli` and declarative YAML manifests**.
    - Use the Python SDK (`import digitalhub as dh`) on the host **only** for the three CLI gap fallbacks documented in [`sdk-fallback.md`](<%DOCS%>/knowledge/sdk/sdk-fallback.md) (running a `workflow` pipeline, creating a `secret`, or attaching a `trigger`), or when the user explicitly asks for an interactive Jupyter Notebook (`.ipynb`).
 2. **Strict Separation Between CLI (`dhcli`) and In-Container Python SDK (`digitalhub`)**:
    - **Host Side (`dhcli`)**: Registers environments (`register`, `login`, `use`), creates projects and entities (`create`), uploads/downloads S3 files (`upload`, `download`), triggers function runs (`dhcli run <kind>+<action> -p <project> -n <fn-name> [-f run.yaml]`), and reads logs (`dhcli log`).
@@ -21,11 +21,15 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
    - **How `dhcli run` processes `-f run.yaml`**: `dhcli run` extracts **only the `spec:` block** from `run.yaml`, automatically resolves/creates the `Task`, and injects `spec.task`, `spec.function`, and `spec.local_execution: false`. Do **not** hand-write `spec.function` or `spec.task` inside `run.yaml` when using `dhcli run`.
    - **`dhcli upload` requires singular resource names**: When uploading a new entity (`dhcli upload <resource> -p <project> -n <name> -f <path>`), always pass the **singular** resource name (`artifact`, `dataitem`, or `model`) because `dhcli upload` sets the entity's `kind` to the `<resource>` argument.
    - **Never pass `-f` (`--follow`) to `dhcli log` or `dhcli metrics`** in an automated agent tool call—it blocks indefinitely.
+   - **`dhcli log` shows one container at a time**: Without `-c`, it prints the first container (usually the init container) and lists all containers on stderr. Pass `-c <container-name>` (e.g. `c-<runtime>-<run-id>`) to read the main container.
 4. **Critical YAML Schema Rules (`digitalhub-core/schemas/specs/`)**:
    - **Nested `spec.source`**: In code-backed Functions (`python`, `dbt`, `openinference`, `guardrail`, `flower-*`) and Workflows (`hera`, `kfp`), source fields (`lang`, `handler`, `base64`, `source`, `init_function`) **MUST** be nested under `spec.source`.
    - **Base64 Encoding for Local Scripts**: Because `dhcli create` sends YAML directly to DigitalHub Core without reading local `.py` or `.sql` files from disk, always Base64-encode local files (`base64 -i handler.py | tr -d '\n'`) into `spec.source.base64`.
    - **Input Entity Format (`spec.inputs`)**: Inside `run.yaml`, reference input Dataitems, Artifacts, and Models using full `store://<project>/<entity-type>/<kind>/<name>:<uuid>` URIs.
    - **RFC-1123 Naming**: All entity `name` and `project` fields must match `^[a-z0-9-]+$` (lowercase alphanumeric and hyphens, max 63 chars). Python handler names (`spec.source.handler`) must use `snake_case`.
+5. **Platform Configuration Is Shared Everywhere**:
+   - Core publishes its client configuration at `<DHCORE_ENDPOINT>/.well-known/configuration` (e.g. `dhcore_endpoint`, `dhcore_proxy`, `aws_endpoint_url`). The same values, plus short-lived credentials (S3, database `DB_*`), are available in `dhcli config` / `dhcli credentials`, in the console, and as **upper-case environment variables in every run pod** (e.g. `DHCORE_PROXY`, `DHCORE_ENDPOINT`, `DB_HOST`, `RUN_ID`, `PROJECT_NAME`).
+   - Do not copy these values into `spec.envs` or create secrets for them: read them from the environment inside handlers and containers.
 
 ---
 
@@ -35,16 +39,16 @@ When executing a multi-step platform task, load and follow the corresponding pro
 
 | Skill Name | Path | When to Trigger |
 | :--- | :--- | :--- |
-| **`dh-environment-setup`** | [`dh-environment-setup`](.agents/skills/dh-environment-setup/SKILL.md) | Registering Core endpoints (`dhcli register`), logging in (`dhcli login`), switching environments (`dhcli use`), bootstrapping `.venv` (`dhcli init`), or creating a Project. |
+| **`dh-environment-setup`** | [`dh-environment-setup`](.agents/skills/dh-environment-setup/SKILL.md) | Registering Core endpoints (`dhcli register`), logging in (`dhcli login`), switching environments (`dhcli use`), bootstrapping `.venv` (`dhcli init --venv`), or creating a Project. |
 | **`dh-secure-and-configure-secrets`** | [`dh-secure-and-configure-secrets`](.agents/skills/dh-secure-and-configure-secrets/SKILL.md) | Creating project secrets via the Python SDK fallback and securely injecting credentials into runs via `spec.secrets`. |
 | **`dh-data-and-storage`** | [`dh-data-and-storage`](.agents/skills/dh-data-and-storage/SKILL.md) | Uploading local files/datasets/models to S3 (`dhcli upload`), registering remote HTTPS/SQL tables, or downloading entities (`dhcli download`). |
 | **`dh-author-and-run-python`** | [`dh-author-and-run-python`](.agents/skills/dh-author-and-run-python/SKILL.md) | Writing Python functions (`job`/`serve`), Base64-encoding handlers, applying image-reuse fast retries, and running via `dhcli run`. |
 | **`dh-transform-with-dbt`** | [`dh-transform-with-dbt`](.agents/skills/dh-transform-with-dbt/SKILL.md) | Authoring SQL transformations in dbt, Base64-encoding `.sql` into a `kind: dbt` Function, and executing `dbt+transform` over `table` Dataitems. |
-| **`dh-deploy-container-service`** | [`dh-deploy-container-service`](.agents/skills/dh-deploy-container-service/SKILL.md) | Running custom Docker/OCI containers as Kubernetes batch jobs (`container+job`), HTTP microservices/UIs (`container+serve`), or deployments (`container+deploy`). |
-| **`dh-serve-ml-and-llm`** | [`dh-serve-ml-and-llm`](.agents/skills/dh-serve-ml-and-llm/SKILL.md) | Deploying Scikit-Learn (`sklearnserve`), MLflow (`mlflowserve`), HuggingFace (`huggingfaceserve`), vLLM (`vllmserve-*`), or KubeAI (`kubeai-*`) services. |
+| **`dh-deploy-container-service`** | [`dh-deploy-container-service`](.agents/skills/dh-deploy-container-service/SKILL.md) | Running custom Docker/OCI containers as Kubernetes batch jobs (`container+job`), HTTP microservices/UIs (`container+serve`), or deployments (`container+deploy`), and opening web UIs in the browser (`dhcli proxy`). |
+| **`dh-serve-ml-and-llm`** | [`dh-serve-ml-and-llm`](.agents/skills/dh-serve-ml-and-llm/SKILL.md) | Deploying Scikit-Learn (`sklearnserve`), MLflow (`mlflowserve`), HuggingFace (`huggingfaceserve`), or LLM/embedding/speech models on vLLM (`vllmserve-text`, `vllmserve-pooling`, `vllmserve-speech`). |
 | **`dh-guardrail-and-evaluate-llm`** | [`dh-guardrail-and-evaluate-llm`](.agents/skills/dh-guardrail-and-evaluate-llm/SKILL.md) | Deploying real-time LLM input/output safety guardrails (`guardrail+serve`) and standardized KServe OpenInference v2 endpoints (`openinference+serve`). |
 | **`dh-orchestrate-workflow`** | [`dh-orchestrate-workflow`](.agents/skills/dh-orchestrate-workflow/SKILL.md) | Authoring multi-step Hera (Argo) or KFP DAG pipelines in Python, registering via `dhcli create workflows`, executing `build` + `pipeline`, and attaching Triggers. |
-| **`dh-troubleshoot-run`** | [`dh-troubleshoot-run`](.agents/skills/dh-troubleshoot-run/SKILL.md) | Diagnosing `ERROR` runs, retrieving logs via live container or persisted log fallback, and recovering from failures. |
+| **`dh-troubleshoot-run`** | [`dh-troubleshoot-run`](.agents/skills/dh-troubleshoot-run/SKILL.md) | Diagnosing `ERROR` runs, retrieving per-container logs (`dhcli log -c`), and recovering from failures. |
 
 ---
 
@@ -68,7 +72,7 @@ When executing a multi-step platform task, load and follow the corresponding pro
 ### Pillar 2: Execution Runtimes (`<%DOCS%>/knowledge/runtimes/`)
 | Runtime Page | Function/Workflow Kinds | `dhcli run <task>` Actions |
 | :--- | :--- | :--- |
-| [`runtimes/index.md`](<%DOCS%>/knowledge/runtimes/index.md) | All 13 runtime families | Master runtime decision guide and `<kind>+<action>` task matrix. |
+| [`runtimes/index.md`](<%DOCS%>/knowledge/runtimes/index.md) | All runtime families | Master runtime decision guide and `<kind>+<action>` task matrix. |
 | [`runtimes/python.md`](<%DOCS%>/knowledge/runtimes/python.md) | `python` | `python+build`, `python+job`, `python+serve` |
 | [`runtimes/container.md`](<%DOCS%>/knowledge/runtimes/container.md) | `container` | `container+build`, `container+job`, `container+serve`, `container+deploy` |
 | [`runtimes/dbt.md`](<%DOCS%>/knowledge/runtimes/dbt.md) | `dbt` | `dbt+transform` |
@@ -78,7 +82,6 @@ When executing a multi-step platform task, load and follow the corresponding pro
 | [`runtimes/mlflowserve.md`](<%DOCS%>/knowledge/runtimes/mlflowserve.md) | `mlflowserve` | `mlflowserve+build`, `mlflowserve+serve` |
 | [`runtimes/huggingfaceserve.md`](<%DOCS%>/knowledge/runtimes/huggingfaceserve.md) | `huggingfaceserve` | `huggingfaceserve+serve` |
 | [`runtimes/vllmserve.md`](<%DOCS%>/knowledge/runtimes/vllmserve.md) | `vllmserve-text`, `vllmserve-speech`, `vllmserve-pooling` | `vllmserve-text+serve`, `vllmserve-speech+serve`, `vllmserve-pooling+serve` |
-| [`runtimes/kubeai.md`](<%DOCS%>/knowledge/runtimes/kubeai.md) | `kubeai-text`, `kubeai-speech` | `kubeai-text+serve`, `kubeai-speech+serve` |
 | [`runtimes/openinference.md`](<%DOCS%>/knowledge/runtimes/openinference.md) | `openinference` | `openinference+build`, `openinference+serve` |
 | [`runtimes/guardrail.md`](<%DOCS%>/knowledge/runtimes/guardrail.md) | `guardrail` | `guardrail+build`, `guardrail+serve` |
 | [`runtimes/flower.md`](<%DOCS%>/knowledge/runtimes/flower.md) | `flower-app`, `flower-server`, `flower-client` | `flower-app+train`, `flower-server+build`, `flower-server+deploy`, `flower-client+build`, `flower-client+deploy` |

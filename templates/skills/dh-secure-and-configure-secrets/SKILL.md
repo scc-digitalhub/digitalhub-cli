@@ -5,7 +5,9 @@ description: Manage Kubernetes-backed project secrets in DigitalHub, create secr
 
 # Skill: Managing Secrets & Secure Credential Injection
 
-Use this procedural workflow whenever workloads require sensitive credentials (HuggingFace API tokens for gated models like Llama-3, database passwords, object storage keys, or external API secrets).
+Use this procedural workflow whenever workloads require sensitive credentials that the platform does not already provide (HuggingFace API tokens for gated models like Llama-3, credentials for external databases, object stores or APIs).
+
+> **Platform credentials are already injected.** Every run pod receives the platform configuration and short-lived credentials for the platform's own S3 store and database (`AWS_*`, `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, ...), the same values exposed by `dhcli config` / `dhcli credentials`. Read them from the environment; do not create secrets for them.
 
 ## Reference Knowledge (Pinned to Platform Version)
 - **Secret Entity Specification**: [secret.md](<%DOCS%>/knowledge/entities/secret.md)
@@ -17,7 +19,7 @@ Use this procedural workflow whenever workloads require sensitive credentials (H
 
 ## 1. Pre-Flight Security Gate
 - [ ] **Zero-Plaintext Rule**: **NEVER** write passwords, tokens, or private keys inside YAML manifests (`spec.envs`), scripts (`handler.py`), or git commits.
-- [ ] Secret names are injected as environment variable names: use `UPPER_SNAKE_CASE` by convention (e.g. `HF_TOKEN`, `DB_PASSWORD`). Core only enforces the `secret://([\w-]+)` path pattern.
+- [ ] Secret names are injected as environment variable names: use `UPPER_SNAKE_CASE` by convention (e.g. `HF_TOKEN`, `EXT_DB_PASSWORD`). Do not reuse names of platform-injected variables (`DB_*`, `AWS_*`, `DHCORE_*`), which would shadow them. Core only enforces the `secret://([\w-]+)` path pattern.
 - [ ] Target project exists (`dhcli get projects <project> -o json`).
 
 ---

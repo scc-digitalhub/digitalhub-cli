@@ -1,6 +1,6 @@
 ---
 name: dh-environment-setup
-description: Configure and verify the DigitalHub CLI (dhcli) environment in ~/.dhcore.ini, register Core endpoints, authenticate via OAuth2 PKCE or PAT, bootstrap a Python SDK venv with dhcli init, and create or inspect DigitalHub projects.
+description: Configure and verify the DigitalHub CLI (dhcli) environment in ~/.dhcore.ini, register Core endpoints, authenticate via OAuth2 PKCE or PAT, bootstrap a Python SDK venv with dhcli init --venv, and create or inspect DigitalHub projects.
 ---
 
 # Skill: DigitalHub Environment Setup & Project Initialization
@@ -43,6 +43,7 @@ dhcli --version
    ```bash
    dhcli config -o json
    ```
+   These values come from Core's `/.well-known/configuration` and are the same ones the console uses and every run pod receives as environment variables (e.g. `DHCORE_PROXY`, `DHCORE_ENDPOINT`).
 3. To switch to an existing registered environment:
    ```bash
    dhcli use <env-name>

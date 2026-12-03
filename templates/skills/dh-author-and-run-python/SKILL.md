@@ -28,7 +28,7 @@ Use this procedural workflow whenever creating or updating a Python Function (`k
 1. Write a clean Python script (`handler.py`) containing your entrypoint function:
    - **Injected arguments**: Declare `project` and/or `run` in your function signature to log outputs (`project.log_dataitem(...)`, `project.log_artifact(...)`, `project.log_sklearn(...)`, `run.log_metric(...)`).
    - **Inputs vs. Parameters**: Arguments passed via `spec.inputs` arrive as SDK `Dataitem`/`Artifact`/`Model` objects (call `.as_df()` or `.download()`). Arguments passed via `spec.parameters` arrive as plain Python primitives (`str`, `int`, `float`, `bool`, `dict`, `list`).
-   - **For `python+serve`**: Define `def init_context(context, ...):` (optional startup hook) and `def serve(context, event):` (request handler).
+   - **For `python+serve`**: Define the request handler `def serve(context, event):` and, optionally, a startup hook (e.g. `def init(context, ...):`) named in `spec.source.init_function`; it runs once at startup and can store objects on `context` (e.g. `setattr(context, "graph", graph)`). Values for it are passed via `spec.init_parameters`.
 2. **Base64-encode the local `.py` file** into a single line:
    ```bash
    base64 -i handler.py | tr -d '\n'
@@ -64,8 +64,8 @@ dhcli get functions -p <project> -n <function-name> -o json
 > ```
 > Add `spec.image: "<image-tag>"` directly to your new `function.yaml`. This lets you launch `python+job` immediately **without rebuilding**!
 
-### Step 3: Build Dependencies (If Needed) & Run via `dhcli run`
-1. **When `spec.requirements` has third-party packages** (and not reusing an image), run `python+build` first and wait until `COMPLETED`:
+### Step 3: (Optional) Build Dependencies & Run via `dhcli run`
+1. **`spec.requirements` are pip-installed every time the pod starts**, so `python+job` / `python+serve` work without a build. Run `python+build` (and reuse the resulting `spec.image`) to speed up startup, or when installing at startup is unreliable (large dependency sets, slow or flaky package downloads):
    ```bash
    dhcli run python+build -p <project> -n <function-name>
    ```
@@ -73,6 +73,9 @@ dhcli get functions -p <project> -n <function-name> -o json
    > **Note**: Do **not** write `spec.function` or `spec.task` in `run.yaml`—`dhcli run` resolves those automatically.
    ```yaml
    spec:
+     envs:
+       - name: PYTHONUNBUFFERED   # make print() output reach the logs
+         value: "1"
      inputs:
        # handler_arg: "store://<project>/<entity-type>/<kind>/<name>:<uuid>"
      parameters:
@@ -97,10 +100,10 @@ dhcli get functions -p <project> -n <function-name> -o json
    dhcli list runs -p <project> -o json
    dhcli get runs <run-id> -p <project> -o json | jq 'del(.status.k8s)'
    ```
-2. Fetch container logs (live pod) or persisted logs (terminated pod):
+2. Verify container logs. `dhcli log` prints one container at a time: without `-c` it picks the first one (usually the init container) and lists all containers on stderr.
    ```bash
-   dhcli log <run-id> -p <project>
-   # If returns "Failed: container not found":
-   dhcli list logs -p <project> -o json | jq -r '.[] | select(.run == "<run-id>") | .content | @base64d'
+   dhcli log <run-id> -p <project>                            # lists containers on stderr
+   dhcli log <run-id> -p <project> -c <main-container-name>   # e.g. c-<runtime>-<run-id>
    ```
+   If the main container shows no output, Python stdout was not flushed: add `PYTHONUNBUFFERED=1` to `spec.envs` (see `dh-troubleshoot-run`).
 3. If `status.state` is `ERROR`, inspect the traceback, fix `handler.py`, apply the Image Reuse optimization, create a new function version, and re-run.

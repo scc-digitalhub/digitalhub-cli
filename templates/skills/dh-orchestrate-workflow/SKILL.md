@@ -100,6 +100,12 @@ wf.trigger(
 print("Trigger attached successfully.")
 '
 ```
+The SDK resolves the task the trigger runs. Inspect or remove triggers with `dhcli` (0.16.1+):
+```bash
+dhcli list triggers -p <project>
+dhcli get triggers <trigger-id> -p <project> -o yaml
+dhcli delete triggers <trigger-id> -p <project> -y
+```
 
 ### Step 5: Observability
 Monitor the pipeline run state and steps:

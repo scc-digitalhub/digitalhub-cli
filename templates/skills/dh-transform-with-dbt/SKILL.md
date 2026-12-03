@@ -80,11 +80,10 @@ dhcli run dbt+transform -p <project> -n transform-transactions -f transform-run.
    ```bash
    dhcli get runs <run-id> -p <project> -o json | jq '{state:.status.state,outputs:.status.outputs}'
    ```
-2. Verify container logs (live or persisted):
+2. Verify container logs. `dhcli log` prints one container at a time: without `-c` it picks the first one (usually the init container) and lists all containers on stderr.
    ```bash
-   dhcli log <run-id> -p <project>
-   # If returns "container not found":
-   dhcli list logs -p <project> -o json | jq -r '.[] | select(.run == "<run-id>") | .content | @base64d'
+   dhcli log <run-id> -p <project>                            # lists containers on stderr
+   dhcli log <run-id> -p <project> -c <main-container-name>   # e.g. c-<runtime>-<run-id>
    ```
 3. Inspect the newly transformed output table:
    ```bash
