@@ -84,9 +84,8 @@ type portForwardTargetKey struct{}
 // portForwardTarget holds per-request target information derived from the
 // current ServiceInfo, pre-computed before the ReverseProxy takes over.
 type portForwardTarget struct {
-	basePath string // TrimSuffix(baseURL.Path, "/")
-	host     string // hostname[:port] of the service (for X-Proxy-Host)
-	token    string // access token valid when the request was accepted
+	host  string // hostname[:port] of the service (for X-Proxy-Host)
+	token string // access token valid when the request was accepted
 }
 
 // StartPortForward starts a local HTTP port-forward on the given port that
@@ -160,10 +159,10 @@ func StartPortForward(ctx context.Context, project string, runID string, address
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			target := pr.In.Context().Value(portForwardTargetKey{}).(portForwardTarget)
 
+			// Plain mapping: the local root is the service root, so the
+			// path and query are forwarded as received.
 			pr.Out.URL.Scheme = proxyURL.Scheme
 			pr.Out.URL.Host = proxyHost
-			pr.Out.URL.Path = target.basePath + pr.In.URL.Path
-			pr.Out.URL.RawQuery = pr.In.URL.RawQuery
 
 			// Rewrite the Host header so the remote proxy routes correctly
 			pr.Out.Host = proxyHost
@@ -188,8 +187,8 @@ func StartPortForward(ctx context.Context, project string, runID string, address
 		FlushInterval: -1,
 	}
 
-	// Outer handler: refresh ServiceInfo cache if stale, parse the base URL
-	// (returning a proper HTTP error on failure), then hand off to ReverseProxy.
+	// Outer handler: refresh ServiceInfo cache if stale (returning a proper
+	// HTTP error on failure), then hand off to ReverseProxy.
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		// Renew the access token ahead of its expiry. The request is sent
@@ -210,16 +209,9 @@ func StartPortForward(ctx context.Context, project string, runID string, address
 		svcInfo := *service // copy under lock
 		mu.Unlock()
 
-		baseURLParsed, err := url.Parse(svcInfo.BaseURL)
-		if err != nil {
-			http.Error(w, fmt.Sprintf("invalid service base URL: %v", err), 500)
-			return
-		}
-
 		target := portForwardTarget{
-			basePath: strings.TrimSuffix(baseURLParsed.Path, "/"),
-			host:     svcInfo.Host,
-			token:    authToken,
+			host:  svcInfo.Host,
+			token: authToken,
 		}
 		r = r.WithContext(context.WithValue(r.Context(), portForwardTargetKey{}, target))
 		rp.ServeHTTP(w, r)
@@ -248,7 +240,13 @@ func StartPortForward(ctx context.Context, project string, runID string, address
 	logger.Success(fmt.Sprintf("Port-forward listening on %s", listenAddr.String()))
 	logger.Info(fmt.Sprintf("Run ID: %s -> Base URL: %s", runID, service.BaseURL))
 	if listenAddr.IP.IsLoopback() {
-		logger.Info(fmt.Sprintf("Configure clients to use http://localhost:%d", port))
+		// The local root is the service root: a path in the service URL is
+		// not added to requests, so clients include it themselves.
+		localURL := fmt.Sprintf("http://localhost:%d", port)
+		if u, err := url.Parse(service.BaseURL); err == nil {
+			localURL += strings.TrimSuffix(u.Path, "/")
+		}
+		logger.Info(fmt.Sprintf("Configure clients to use %s", localURL))
 	} else {
 		logger.Warn(fmt.Sprintf("Listening on %s: other hosts that can reach this address use the service with your credentials", address))
 	}
