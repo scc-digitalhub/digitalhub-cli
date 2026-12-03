@@ -169,6 +169,14 @@ func StartPortForward(ctx context.Context, project string, runID string, localPo
 			// Tell the remote proxy which backend service to reach
 			pr.Out.Header.Set("X-Proxy-Host", target.host)
 
+			// Declare the local origin the user is browsing, so the service
+			// builds absolute URLs and redirects that point back to this
+			// port-forward (http://localhost:<port>). The proxy accepts it only
+			// as a loopback origin; otherwise the service sees its public
+			// proxy address.
+			pr.Out.Header.Set("X-Forwarded-Host", pr.In.Host)
+			pr.Out.Header.Set("X-Forwarded-Proto", "http")
+
 			// Authenticate with the remote proxy
 			pr.Out.Header.Set("Authorization", fmt.Sprintf("Bearer %s", target.token))
 		},
