@@ -108,6 +108,7 @@ func ResolveRunIDByFunctionName(project, functionName, state, action string) (st
 		return "", fmt.Errorf("run ID not found in response")
 	}
 
+	logPickedRun(m, id, fmt.Sprintf("function %q", functionName))
 	return id, nil
 }
 
@@ -163,5 +164,15 @@ func ResolveRunIDByName(project, name, state, action string) (string, error) {
 		return "", fmt.Errorf("run ID not found in response")
 	}
 
+	logPickedRun(m, id, fmt.Sprintf("run name %q", name))
 	return id, nil
+}
+
+// logPickedRun reports which run a resolver picked, and from what.
+func logPickedRun(run map[string]interface{}, id, selector string) {
+	created := ""
+	if md, ok := run["metadata"].(map[string]interface{}); ok {
+		created, _ = md["created"].(string)
+	}
+	utils.GetGlobalLogger().Info(fmt.Sprintf("Using run %s (most recent for %s, created %s)", id, selector, created))
 }

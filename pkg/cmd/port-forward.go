@@ -46,6 +46,18 @@ var portForwardCmd = func() *cobra.Command {
 				log.Fatalf("Failed to load configuration: %v", err)
 			}
 
+			// Run ID argument, --function and --name are mutually exclusive
+			selectors := len(args)
+			if *functionFlag.Value != "" {
+				selectors++
+			}
+			if *nameFlag.Value != "" {
+				selectors++
+			}
+			if selectors > 1 {
+				log.Fatalf("Use only one of: run ID argument, --function, --name")
+			}
+
 			var runID string
 			if *functionFlag.Value != "" {
 				id, err := adapter.ResolveRunIDByFunctionName(project, *functionFlag.Value, "RUNNING", "serve")
