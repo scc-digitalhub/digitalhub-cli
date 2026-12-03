@@ -9,6 +9,7 @@ import (
 	"net/http/httptrace"
 	"net/http/httputil"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -92,8 +93,9 @@ type portForwardTarget struct {
 // tunnels traffic to the remote service resolved from the run resource.
 // Authorization and routing headers are injected automatically.
 // HTTP upgrades (WebSocket) are transparently tunneled.
-// If localPort is 0, a random port is assigned.
-func StartPortForward(ctx context.Context, project string, runID string, localPort int) error {
+// It listens on address (an IP address or localhost; callers default to the
+// loopback address). If localPort is 0, a random port is assigned.
+func StartPortForward(ctx context.Context, project string, runID string, address string, localPort int) error {
 	logger := utils.GetGlobalLogger()
 
 	// Get remote proxy URL from configuration
@@ -233,23 +235,23 @@ func StartPortForward(ctx context.Context, project string, runID string, localPo
 		},
 	}
 
-	// Build address string based on localPort
-	var addr string
-	if localPort == 0 {
-		addr = ":0" // random port
-	} else {
-		addr = fmt.Sprintf(":%d", localPort)
-	}
+	// Listen on the given address; port 0 picks a random port
+	addr := net.JoinHostPort(address, strconv.Itoa(localPort))
 
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return fmt.Errorf("failed to listen on %s: %w", addr, err)
 	}
 
-	port := ln.Addr().(*net.TCPAddr).Port
-	logger.Success(fmt.Sprintf("Port-forward listening on localhost:%d", port))
+	listenAddr := ln.Addr().(*net.TCPAddr)
+	port := listenAddr.Port
+	logger.Success(fmt.Sprintf("Port-forward listening on %s", listenAddr.String()))
 	logger.Info(fmt.Sprintf("Run ID: %s -> Base URL: %s", runID, service.BaseURL))
-	logger.Info(fmt.Sprintf("Configure clients to use http://localhost:%d", port))
+	if listenAddr.IP.IsLoopback() {
+		logger.Info(fmt.Sprintf("Configure clients to use http://localhost:%d", port))
+	} else {
+		logger.Warn(fmt.Sprintf("Listening on %s: other hosts that can reach this address use the service with your credentials", address))
+	}
 
 	// Handle context cancellation
 	go func() {

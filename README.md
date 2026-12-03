@@ -111,7 +111,7 @@ The following command-specific arguments and flags are available:
 | `metrics` | `-e, --env`: environment; `-o, --out`: output format (`short`, `json`, or `yaml`); `-f, --follow`: refresh metrics every 15 seconds. |
 | `metrics project [name]` | `name`: project name (optional if provided with `-p`); `-e, --env`: environment; `-p, --project`: project name; `-o, --out`: output format; `-f, --follow`: refresh every 15 seconds. |
 | `metrics run <id>` | `id`: run ID; `-e, --env`: environment; `-p, --project`: project name (required); `-o, --out`: output format; `-f, --follow`: refresh every 15 seconds. |
-| `port-forward [run-id]` | `run-id`: run ID, or identify the run with `-f, --function` or `-n, --name`; one of these selectors is required. `-e, --env`: environment; `-p, --project`: required project; `-l, --local-port`: local listening port (random if omitted). |
+| `port-forward [run-id]` | `run-id`: run ID, or identify the run with `-f, --function` or `-n, --name`; one of these selectors is required. `-e, --env`: environment; `-p, --project`: required project; `-l, --local-port`: local listening port (random if omitted); `--address`: local address to listen on, an IP address or `localhost` (default `127.0.0.1`; any other address lets other hosts use the service with your credentials). |
 | `proxy [run-id]` | `run-id`: run ID, or identify the run with `-f, --function` or `-n, --name`; one of these selectors is required. `-e, --env`: environment; `-p, --project`: required project. |
 | `refresh` | `-e, --env`: environment whose access token should be refreshed. |
 | `register <endpoint>` | `endpoint`: Core instance URL; `-e, --env`: environment name; `-f, --force`: replace an existing environment if its endpoint differs. |

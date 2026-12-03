@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -26,6 +27,7 @@ import (
 var portForwardCmd = func() *cobra.Command {
 	projectFlag := flags.NewStringFlag("project", "p", "Mandatory", "")
 	localPortFlag := flags.NewStringFlag("local-port", "l", "Local port for listening (default: random)", "")
+	addressFlag := flags.NewStringFlag("address", "", "Local address to listen on: an IP address or localhost. Any non-loopback address lets other hosts use the service with your credentials", "127.0.0.1")
 	functionFlag := flags.NewStringFlag("function", "f", "Function name; if provided, the most recent RUNNING run for that function is used instead of a run ID", "")
 	nameFlag := flags.NewStringFlag("name", "n", "Run name; if provided, the most recent RUNNING run with that name is used instead of a run ID", "")
 
@@ -73,6 +75,12 @@ var portForwardCmd = func() *cobra.Command {
 				localPort = port
 			}
 
+			// Listen address: loopback unless explicitly set
+			address := *addressFlag.Value
+			if address != "localhost" && net.ParseIP(address) == nil {
+				log.Fatalf("Invalid address: %q (use an IP address or localhost)", address)
+			}
+
 			// Create a context that can be cancelled by signals
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
@@ -88,7 +96,7 @@ var portForwardCmd = func() *cobra.Command {
 			}()
 
 			// Start the port-forward
-			if err := proxy.StartPortForward(ctx, project, runID, localPort); err != nil {
+			if err := proxy.StartPortForward(ctx, project, runID, address, localPort); err != nil {
 				// Graceful shutdown returns http.ErrServerClosed - this is expected
 				if !errors.Is(err, http.ErrServerClosed) {
 					log.Fatalf("Port-forward error: %v", err)
@@ -99,6 +107,7 @@ var portForwardCmd = func() *cobra.Command {
 
 	flags.AddFlag(cmd, &projectFlag)
 	flags.AddFlag(cmd, &localPortFlag)
+	flags.AddFlag(cmd, &addressFlag)
 	flags.AddFlag(cmd, &functionFlag)
 	flags.AddFlag(cmd, &nameFlag)
 
