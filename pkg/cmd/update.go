@@ -5,42 +5,16 @@
 package cmd
 
 import (
-	"log"
-
-	"dhcli/handlers/adapter"
 	"dhcli/pkg"
-	"dhcli/pkg/flags"
-
-	"dhcli/handlers/utils"
 
 	"github.com/spf13/cobra"
 )
 
+// updateCmd is the parent of the per-entity update subcommands.
 var updateCmd = func() *cobra.Command {
-	projectFlag := flags.NewStringFlag("project", "p", "Mandatory for resources other than projects", "")
-	fileFlag := flags.NewStringFlag("file", "f", "path to the YAML file containing the resource data to be updated; mandatory", "")
+	cmd := newVerbCmd("update <entity> <id>", "Update a specific resource using data from a YAML file")
 
-	cmd := &cobra.Command{
-		Use:   "update <resource> <id>",
-		Short: "Update a specific resource using data from a YAML file",
-		Args:  cobra.ExactArgs(2),
-		Run: func(cmd *cobra.Command, args []string) {
-			project := utils.ResolveProject(*projectFlag.Value)
-			err := adapter.UpdateHandler(
-				pkg.Environment,
-				project,
-				*fileFlag.Value,
-				args[0],
-				args[1],
-			)
-			if err != nil {
-				log.Fatalf("Update failed: %v", err)
-			}
-		},
-	}
-
-	flags.AddFlag(cmd, &projectFlag)
-	flags.AddFlag(cmd, &fileFlag)
+	cmd.PersistentFlags().StringP("file", "f", "", "path to the YAML file containing the resource data to be updated; mandatory")
 
 	return cmd
 }()

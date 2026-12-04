@@ -155,15 +155,7 @@ func PrintCommentForYaml(args ...string) {
 	// fmt.Printf("# Generated on: %v\n", time.Now().Round(0))
 	// fmt.Printf("#   from environment: %v (core version %v)\n", viper.GetString(keys.DhCoreName), viper.GetString("dhcore_version"))
 	// fmt.Printf("#   found at: %v\n", viper.GetString(keys.DhCoreEndpoint))
-	var parts []string
-	for _, s := range args {
-		if s != "" {
-			parts = append(parts, s)
-		}
-	}
-	if len(parts) > 0 {
-		fmt.Printf("#   with parameters: %v\n", strings.Join(parts, " "))
-	}
+	FprintCommentForYaml(os.Stdout, args...)
 }
 
 func CheckApiLevel(apiLevelKey string, min, max int) {
