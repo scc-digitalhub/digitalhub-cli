@@ -1,56 +1,39 @@
-// SPDX-FileCopyrightText: © 2025 DSLab - Fondazione Bruno Kessler
+// SPDX-FileCopyrightText: © 2026 DSLab - Fondazione Bruno Kessler
 //
 // SPDX-License-Identifier: Apache-2.0
 
 package cmd
 
 import (
-	"log"
 	"os"
 
-	"dhcli/handlers/auth"
+	"dhcli/handlers/login"
 	"dhcli/pkg"
-	"dhcli/pkg/flags"
 
 	"github.com/spf13/cobra"
 )
 
-var loginCmd = func() *cobra.Command {
-	// Declare local flags
-	patFlag := flags.NewStringFlag("pat", "", "personal access token (non-interactive flow)", "")
-
+func init() {
+	var pat string
 	cmd := &cobra.Command{
 		Use:   "login",
-		Short: "Log in to a given environment",
-		Long:  "Authenticate the user using OAuth2 PKCE flow with the specified environment. Use --pat (or env DHCORE_PERSONAL_ACCESS_TOKEN / DHCORE_PAT) for non-interactive token exchange.",
-		Run: func(cmd *cobra.Command, args []string) {
-			pat := *patFlag.Value
-			if pat == "" {
-				pat = os.Getenv("DHCORE_PERSONAL_ACCESS_TOKEN")
-			}
-			if pat == "" {
-				pat = os.Getenv("DHCORE_PAT")
-			}
-
-			if pat != "" {
-				if err := auth.PatLoginHandler(pat); err != nil {
-					log.Fatalf("Login failed: %v", err)
+		Short: "Log in to the environment",
+		Long: `Log in to the environment in the browser (OAuth2 authorization code with PKCE), or
+without a browser with a personal access token: --pat, or DHCORE_PERSONAL_ACCESS_TOKEN or
+DHCORE_PAT.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			for _, v := range []string{"DHCORE_PERSONAL_ACCESS_TOKEN", "DHCORE_PAT"} {
+				if pat == "" {
+					pat = os.Getenv(v)
 				}
-				return
 			}
-
-			if err := auth.LoginHandler(); err != nil {
-				log.Fatalf("Login failed: %v", err)
+			if pat != "" {
+				return login.RunPAT(pat)
 			}
+			return login.Run()
 		},
 	}
-
-	// Add local flags
-	flags.AddFlag(cmd, &patFlag)
-
-	return cmd
-}()
-
-func init() {
-	pkg.RegisterCommand(loginCmd)
+	cmd.Flags().StringVar(&pat, "pat", "", "personal access token, to log in without a browser")
+	pkg.RegisterCommand(cmd)
 }

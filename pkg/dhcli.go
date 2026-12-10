@@ -6,7 +6,6 @@ package pkg
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"slices"
 
@@ -61,12 +60,6 @@ var dhcli = &cobra.Command{
 			}
 		}
 
-		// Show final config
-		//fmt.Println("📦 Final Config:")
-		//for _, key := range viper.AllKeys() {
-		//	fmt.Printf("%s = %v\n", key, viper.Get(key))
-		//}
-
 		return nil
 	},
 }
@@ -84,8 +77,8 @@ func Execute() {
 	if version != "" {
 		opts = append(opts, fang.WithVersion(version))
 	}
+	// fang prints the error itself
 	if err := fang.Execute(context.Background(), dhcli, opts...); err != nil {
-		_, _ = fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
@@ -93,3 +86,6 @@ func Execute() {
 func RegisterCommand(cmd *cobra.Command) {
 	dhcli.AddCommand(cmd)
 }
+
+// Root returns the root command, with every command registered.
+func Root() *cobra.Command { return dhcli }

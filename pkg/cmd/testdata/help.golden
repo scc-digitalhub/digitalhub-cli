@@ -1,0 +1,871 @@
+## dhcli
+dhcli [flags]
+dhcli is a tool for managing resource in core platform
+
+## dhcli config
+dhcli config [flags]
+Print the configuration of the environment, without secrets
+  -o, --out string        output format (short, json, yaml)
+  -p, --provider string   only the entries of a provider, e.g. dhcore, s3, trino
+
+## dhcli create
+dhcli create <entity> [flags]
+Create an entity from a file or from flags
+
+## dhcli create artifact
+dhcli create artifact [flags]
+Create an artifact
+aliases: artifacts
+      --description string      description (metadata.description)
+  -f, --file string             YAML or JSON definition; the flags below override its fields
+  -k, --kind string             kind
+      --labels strings          comma-separated labels (metadata.labels)
+  -n, --name string             name
+  -o, --out string              output format (short, json, yaml)
+      --path string             location of the files (spec.path); without it Core assigns one on upload
+  -p, --project string          project (default $PROJECT_NAME)
+  -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
+
+## dhcli create containerimage
+dhcli create containerimage [flags]
+Create a container image
+aliases: containerimages
+      --description string      description (metadata.description)
+  -f, --file string             YAML or JSON definition; the flags below override its fields
+  -k, --kind string             kind
+      --labels strings          comma-separated labels (metadata.labels)
+  -n, --name string             name
+  -o, --out string              output format (short, json, yaml)
+  -p, --project string          project (default $PROJECT_NAME)
+  -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
+
+## dhcli create dataitem
+dhcli create dataitem [flags]
+Create a data item
+aliases: dataitems
+      --description string      description (metadata.description)
+  -f, --file string             YAML or JSON definition; the flags below override its fields
+  -k, --kind string             kind
+      --labels strings          comma-separated labels (metadata.labels)
+  -n, --name string             name
+  -o, --out string              output format (short, json, yaml)
+      --path string             location of the files (spec.path); without it Core assigns one on upload
+  -p, --project string          project (default $PROJECT_NAME)
+  -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
+
+## dhcli create extension
+dhcli create extension <parent> <parent-id> [flags]
+Create an extension of a project or of an entity
+aliases: extensions
+  -f, --file string             YAML or JSON definition; the flags below override its fields
+  -k, --kind string             kind
+  -n, --name string             name
+  -o, --out string              output format (short, json, yaml)
+  -p, --project string          project of the parent (default $PROJECT_NAME)
+  -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
+
+## dhcli create function
+dhcli create function [flags]
+Create a function
+aliases: functions
+      --description string      description (metadata.description)
+  -f, --file string             YAML or JSON definition; the flags below override its fields
+  -k, --kind string             kind
+      --labels strings          comma-separated labels (metadata.labels)
+  -n, --name string             name
+  -o, --out string              output format (short, json, yaml)
+  -p, --project string          project (default $PROJECT_NAME)
+  -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
+
+## dhcli create model
+dhcli create model [flags]
+Create a model
+aliases: models
+      --description string      description (metadata.description)
+  -f, --file string             YAML or JSON definition; the flags below override its fields
+  -k, --kind string             kind
+      --labels strings          comma-separated labels (metadata.labels)
+  -n, --name string             name
+  -o, --out string              output format (short, json, yaml)
+      --path string             location of the files (spec.path); without it Core assigns one on upload
+  -p, --project string          project (default $PROJECT_NAME)
+  -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
+
+## dhcli create project
+dhcli create project [name] [flags]
+Create a project
+aliases: projects
+      --description string      description (metadata.description)
+  -f, --file string             YAML or JSON definition; the flags below override its fields
+  -k, --kind string             kind
+      --labels strings          comma-separated labels (metadata.labels)
+  -n, --name string             name
+  -o, --out string              output format (short, json, yaml)
+  -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
+
+## dhcli create run
+dhcli create run [flags]
+Create a run
+aliases: runs
+      --description string      description (metadata.description)
+  -f, --file string             YAML or JSON definition; the flags below override its fields
+  -k, --kind string             kind
+      --labels strings          comma-separated labels (metadata.labels)
+  -n, --name string             name
+  -o, --out string              output format (short, json, yaml)
+  -p, --project string          project (default $PROJECT_NAME)
+  -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
+
+## dhcli create task
+dhcli create task [flags]
+Create a task
+aliases: tasks
+      --description string      description (metadata.description)
+  -f, --file string             YAML or JSON definition; the flags below override its fields
+  -k, --kind string             kind
+      --labels strings          comma-separated labels (metadata.labels)
+  -n, --name string             name
+  -o, --out string              output format (short, json, yaml)
+  -p, --project string          project (default $PROJECT_NAME)
+  -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
+
+## dhcli create trigger
+dhcli create trigger [flags]
+Create a trigger
+aliases: triggers
+      --description string      description (metadata.description)
+  -f, --file string             YAML or JSON definition; the flags below override its fields
+  -k, --kind string             kind
+      --labels strings          comma-separated labels (metadata.labels)
+  -n, --name string             name
+  -o, --out string              output format (short, json, yaml)
+  -p, --project string          project (default $PROJECT_NAME)
+  -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
+
+## dhcli create workflow
+dhcli create workflow [flags]
+Create a workflow
+aliases: workflows
+      --description string      description (metadata.description)
+  -f, --file string             YAML or JSON definition; the flags below override its fields
+  -k, --kind string             kind
+      --labels strings          comma-separated labels (metadata.labels)
+  -n, --name string             name
+  -o, --out string              output format (short, json, yaml)
+  -p, --project string          project (default $PROJECT_NAME)
+  -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
+
+## dhcli credentials
+dhcli credentials [flags]
+Print the credentials of the environment, renewed when needed
+  -o, --out string        output format (short, json, yaml)
+  -p, --provider string   only the entries of a provider, e.g. dhcore, s3, trino
+
+## dhcli delete
+dhcli delete <entity> [flags]
+Delete an entity
+
+## dhcli delete artifact
+dhcli delete artifact [id] [flags]
+Delete an artifact by id, or every version with a name
+aliases: artifacts
+  -n, --name string        delete every version with this name, instead of an id
+  -p, --project string     project (default $PROJECT_NAME)
+  -y, --yes[=true|false]   do not ask for confirmation
+
+## dhcli delete containerimage
+dhcli delete containerimage [id] [flags]
+Delete a container image by id, or every version with a name
+aliases: containerimages
+  -n, --name string        delete every version with this name, instead of an id
+  -p, --project string     project (default $PROJECT_NAME)
+  -y, --yes[=true|false]   do not ask for confirmation
+
+## dhcli delete dataitem
+dhcli delete dataitem [id] [flags]
+Delete a data item by id, or every version with a name
+aliases: dataitems
+  -n, --name string        delete every version with this name, instead of an id
+  -p, --project string     project (default $PROJECT_NAME)
+  -y, --yes[=true|false]   do not ask for confirmation
+
+## dhcli delete extension
+dhcli delete extension <id> [flags]
+Delete an extension by id
+aliases: extensions
+  -p, --project string     project (default $PROJECT_NAME)
+  -y, --yes[=true|false]   do not ask for confirmation
+
+## dhcli delete function
+dhcli delete function [id] [flags]
+Delete a function by id, or every version with a name
+aliases: functions
+  -n, --name string        delete every version with this name, instead of an id
+  -p, --project string     project (default $PROJECT_NAME)
+  -y, --yes[=true|false]   do not ask for confirmation
+
+## dhcli delete model
+dhcli delete model [id] [flags]
+Delete a model by id, or every version with a name
+aliases: models
+  -n, --name string        delete every version with this name, instead of an id
+  -p, --project string     project (default $PROJECT_NAME)
+  -y, --yes[=true|false]   do not ask for confirmation
+
+## dhcli delete project
+dhcli delete project <name> [flags]
+Delete a project and everything in it
+aliases: projects
+  -y, --yes[=true|false]   do not ask for confirmation
+
+## dhcli delete run
+dhcli delete run <id> [flags]
+Delete a run by id
+aliases: runs
+  -p, --project string     project (default $PROJECT_NAME)
+  -y, --yes[=true|false]   do not ask for confirmation
+
+## dhcli delete task
+dhcli delete task <id> [flags]
+Delete a task by id
+aliases: tasks
+  -p, --project string     project (default $PROJECT_NAME)
+  -y, --yes[=true|false]   do not ask for confirmation
+
+## dhcli delete trigger
+dhcli delete trigger [id] [flags]
+Delete a trigger by id, or every version with a name
+aliases: triggers
+  -n, --name string        delete every version with this name, instead of an id
+  -p, --project string     project (default $PROJECT_NAME)
+  -y, --yes[=true|false]   do not ask for confirmation
+
+## dhcli delete workflow
+dhcli delete workflow [id] [flags]
+Delete a workflow by id, or every version with a name
+aliases: workflows
+  -n, --name string        delete every version with this name, instead of an id
+  -p, --project string     project (default $PROJECT_NAME)
+  -y, --yes[=true|false]   do not ask for confirmation
+
+## dhcli download
+dhcli download <entity> [flags]
+Download the files of an artifact, a dataitem or a model
+
+## dhcli download artifact
+dhcli download artifact [id] [flags]
+Download the files of an artifact, by id or the latest version by name
+aliases: artifacts
+  -d, --destination string       local file or folder (default: the file, or a folder named as the entity's folder, here)
+  -n, --name string              download the latest version with this name, instead of an id
+  -o, --out string               output format (short, json, yaml)
+      --overwrite[=true|false]   replace local files that exist
+  -p, --project string           project (default $PROJECT_NAME)
+
+## dhcli download dataitem
+dhcli download dataitem [id] [flags]
+Download the files of a dataitem, by id or the latest version by name
+aliases: dataitems
+  -d, --destination string       local file or folder (default: the file, or a folder named as the entity's folder, here)
+  -n, --name string              download the latest version with this name, instead of an id
+  -o, --out string               output format (short, json, yaml)
+      --overwrite[=true|false]   replace local files that exist
+  -p, --project string           project (default $PROJECT_NAME)
+
+## dhcli download model
+dhcli download model [id] [flags]
+Download the files of a model, by id or the latest version by name
+aliases: models
+  -d, --destination string       local file or folder (default: the file, or a folder named as the entity's folder, here)
+  -n, --name string              download the latest version with this name, instead of an id
+  -o, --out string               output format (short, json, yaml)
+      --overwrite[=true|false]   replace local files that exist
+  -p, --project string           project (default $PROJECT_NAME)
+
+## dhcli events
+dhcli events <entity> [flags]
+Stream the changes of entities, as Core notifies them
+
+## dhcli events artifact
+dhcli events artifact [id] [flags]
+Stream the changes of artifacts, or of one artifact
+aliases: artifacts
+  -n, --name string      keep only the events of entities with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   keep only the events of this project (default $PROJECT_NAME)
+
+## dhcli events containerimage
+dhcli events containerimage [id] [flags]
+Stream the changes of container images, or of one container image
+aliases: containerimages
+  -n, --name string      keep only the events of entities with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   keep only the events of this project (default $PROJECT_NAME)
+
+## dhcli events dataitem
+dhcli events dataitem [id] [flags]
+Stream the changes of data items, or of one data item
+aliases: dataitems
+  -n, --name string      keep only the events of entities with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   keep only the events of this project (default $PROJECT_NAME)
+
+## dhcli events function
+dhcli events function [id] [flags]
+Stream the changes of functions, or of one function
+aliases: functions
+  -n, --name string      keep only the events of entities with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   keep only the events of this project (default $PROJECT_NAME)
+
+## dhcli events model
+dhcli events model [id] [flags]
+Stream the changes of models, or of one model
+aliases: models
+  -n, --name string      keep only the events of entities with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   keep only the events of this project (default $PROJECT_NAME)
+
+## dhcli events project
+dhcli events project [id] [flags]
+Stream the changes of projects, or of one project
+aliases: projects
+  -n, --name string   keep only the events of entities with this name
+  -o, --out string    output format (short, json, yaml)
+
+## dhcli events run
+dhcli events run [id] [flags]
+Stream the changes of runs, or of one run
+aliases: runs
+  -n, --name string      keep only the events of entities with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   keep only the events of this project (default $PROJECT_NAME)
+
+## dhcli events task
+dhcli events task [id] [flags]
+Stream the changes of tasks, or of one task
+aliases: tasks
+  -n, --name string      keep only the events of entities with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   keep only the events of this project (default $PROJECT_NAME)
+
+## dhcli events trigger
+dhcli events trigger [id] [flags]
+Stream the changes of triggers, or of one trigger
+aliases: triggers
+  -n, --name string      keep only the events of entities with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   keep only the events of this project (default $PROJECT_NAME)
+
+## dhcli events workflow
+dhcli events workflow [id] [flags]
+Stream the changes of workflows, or of one workflow
+aliases: workflows
+  -n, --name string      keep only the events of entities with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   keep only the events of this project (default $PROJECT_NAME)
+
+## dhcli get
+dhcli get <entity> [flags]
+Print an entity
+
+## dhcli get artifact
+dhcli get artifact [id] [flags]
+Print an artifact by id, or its latest version by name
+aliases: artifacts
+  -n, --name string      get the latest version with this name, instead of an id
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli get containerimage
+dhcli get containerimage [id] [flags]
+Print a container image by id, or its latest version by name
+aliases: containerimages
+  -n, --name string      get the latest version with this name, instead of an id
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli get dataitem
+dhcli get dataitem [id] [flags]
+Print a data item by id, or its latest version by name
+aliases: dataitems
+  -n, --name string      get the latest version with this name, instead of an id
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli get extension
+dhcli get extension <id> [flags]
+Print an extension by id
+aliases: extensions
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli get function
+dhcli get function [id] [flags]
+Print a function by id, or its latest version by name
+aliases: functions
+  -n, --name string      get the latest version with this name, instead of an id
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli get model
+dhcli get model [id] [flags]
+Print a model by id, or its latest version by name
+aliases: models
+  -n, --name string      get the latest version with this name, instead of an id
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli get project
+dhcli get project <name> [flags]
+Print a project
+aliases: projects
+  -o, --out string   output format (short, json, yaml)
+
+## dhcli get run
+dhcli get run <id> [flags]
+Print a run by id
+aliases: runs
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli get task
+dhcli get task <id> [flags]
+Print a task by id
+aliases: tasks
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli get trigger
+dhcli get trigger [id] [flags]
+Print a trigger by id, or its latest version by name
+aliases: triggers
+  -n, --name string      get the latest version with this name, instead of an id
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli get workflow
+dhcli get workflow [id] [flags]
+Print a workflow by id, or its latest version by name
+aliases: workflows
+  -n, --name string      get the latest version with this name, instead of an id
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli init
+dhcli init [path] [flags]
+Initialize a virtual environment, .env, agent templates and local configuration
+      --agent[=true|false]            install the latest agent templates (or the embedded ones), with knowledge links for the connected Core version
+      --config[=true|false]           write the current environment to a local .dhcore.ini file
+      --env-file[=true|false]         write configuration and credentials to a local .env file
+      --environment string            registered environment to use (overrides --env)
+      --overwrite[=true|false]        update an existing venv and initialization files without asking
+      --pre[=true|false]              include pre-release versions when installing
+      --skip-gitignore[=true|false]   do not create or update .gitignore
+      --venv[=true|false]             initialize a Python virtual environment
+
+## dhcli list
+dhcli list <entity> [flags]
+List entities
+
+## dhcli list artifact
+dhcli list artifact [flags]
+List artifacts
+aliases: artifacts
+  -k, --kind string      filter by kind
+  -n, --name string      list every version with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+  -s, --state string     filter by state
+
+## dhcli list containerimage
+dhcli list containerimage [flags]
+List container images
+aliases: containerimages
+      --image string     filter by container image
+  -k, --kind string      filter by kind
+  -n, --name string      list every version with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+  -s, --state string     filter by state
+
+## dhcli list dataitem
+dhcli list dataitem [flags]
+List data items
+aliases: dataitems
+  -k, --kind string      filter by kind
+  -n, --name string      list every version with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+  -s, --state string     filter by state
+
+## dhcli list extension
+dhcli list extension <parent> <parent-id> [flags]
+List the extensions of a project or of an entity
+aliases: extensions
+  -k, --kind string      filter by kind
+  -n, --name string      filter by name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+  -s, --state string     filter by state
+
+## dhcli list function
+dhcli list function [flags]
+List functions
+aliases: functions
+  -k, --kind string      filter by kind
+  -n, --name string      list every version with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+  -s, --state string     filter by state
+
+## dhcli list model
+dhcli list model [flags]
+List models
+aliases: models
+  -k, --kind string      filter by kind
+  -n, --name string      list every version with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+  -s, --state string     filter by state
+
+## dhcli list project
+dhcli list project [flags]
+List projects
+aliases: projects
+  -k, --kind string    filter by kind
+  -n, --name string    filter by name
+  -o, --out string     output format (short, json, yaml)
+  -s, --state string   filter by state
+
+## dhcli list run
+dhcli list run [flags]
+List runs
+aliases: runs
+      --action string     filter by action, e.g. build, job, serve
+      --function string   filter by function key
+  -k, --kind string       filter by kind
+  -n, --name string       filter by name
+  -o, --out string        output format (short, json, yaml)
+  -p, --project string    project (default $PROJECT_NAME)
+  -s, --state string      filter by state
+      --task string       filter by task key
+      --workflow string   filter by workflow key
+
+## dhcli list task
+dhcli list task [flags]
+List tasks
+aliases: tasks
+      --function string   filter by function key
+  -k, --kind string       filter by kind
+  -n, --name string       filter by name
+  -o, --out string        output format (short, json, yaml)
+  -p, --project string    project (default $PROJECT_NAME)
+  -s, --state string      filter by state
+      --workflow string   filter by workflow key
+
+## dhcli list trigger
+dhcli list trigger [flags]
+List triggers
+aliases: triggers
+      --function string   filter by function key
+  -k, --kind string       filter by kind
+  -n, --name string       list every version with this name
+  -o, --out string        output format (short, json, yaml)
+  -p, --project string    project (default $PROJECT_NAME)
+  -s, --state string      filter by state
+      --task string       filter by task key
+      --workflow string   filter by workflow key
+
+## dhcli list workflow
+dhcli list workflow [flags]
+List workflows
+aliases: workflows
+  -k, --kind string      filter by kind
+  -n, --name string      list every version with this name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+  -s, --state string     filter by state
+
+## dhcli list-env
+dhcli list-env [flags]
+List the environments
+
+## dhcli log
+dhcli log <id> [flags]
+Print the log of a run
+  -c, --container string      container whose log to print (default: the first one)
+  -f, --follow[=true|false]   keep printing what is new, until interrupted
+      --interval duration     with --follow, how often to read the log (default 5s)
+  -p, --project string        project (default $PROJECT_NAME)
+
+## dhcli login
+dhcli login [flags]
+Log in to the environment
+      --pat string   personal access token, to log in without a browser
+
+## dhcli metrics
+dhcli metrics [entity] [flags]
+Print the resources the instance, a project or a run uses
+  -f, --follow[=true|false]   read the metrics again periodically, until interrupted
+      --interval duration     with --follow, how often to read the metrics (default 15s)
+  -o, --out string            output format (short, json, yaml)
+
+## dhcli metrics project
+dhcli metrics project [name] [flags]
+Print the resources a project uses (default $PROJECT_NAME)
+aliases: projects
+  -f, --follow[=true|false]   read the metrics again periodically, until interrupted
+      --interval duration     with --follow, how often to read the metrics (default 15s)
+  -o, --out string            output format (short, json, yaml)
+
+## dhcli metrics run
+dhcli metrics run <id> [flags]
+Print the resources a run uses
+aliases: runs
+  -f, --follow[=true|false]   read the metrics again periodically, until interrupted
+      --interval duration     with --follow, how often to read the metrics (default 15s)
+  -o, --out string            output format (short, json, yaml)
+  -p, --project string        project (default $PROJECT_NAME)
+
+## dhcli port-forward
+dhcli port-forward [run-id] [flags]
+Forward a local port to the service a run exposes
+      --address string    local address: an IP address or localhost; any non-loopback address lets other hosts use the service with your credentials (default "127.0.0.1")
+  -f, --function string   the latest RUNNING serve run of this function, instead of an id
+  -l, --local-port int    local port (default: a free one)
+  -n, --name string       the latest RUNNING serve run with this name, instead of an id
+  -p, --project string    project (default $PROJECT_NAME)
+
+## dhcli proxy
+dhcli proxy [run-id] [flags]
+Open the browser on the service a run exposes, authenticated
+  -f, --function string   the latest RUNNING serve run of this function, instead of an id
+  -n, --name string       the latest RUNNING serve run with this name, instead of an id
+  -p, --project string    project (default $PROJECT_NAME)
+
+## dhcli refresh
+dhcli refresh [flags]
+Renew the access token of the environment
+
+## dhcli register
+dhcli register <endpoint> [flags]
+Register an environment: the configuration a Core instance publishes
+  -f, --force[=true|false]       replace an environment registered with another endpoint
+      --overwrite[=true|false]   wipe the environment's configuration and credentials before registering
+
+## dhcli remove
+dhcli remove <environment> [flags]
+Remove an environment
+
+## dhcli resume
+dhcli resume <id> [flags]
+Resume a stopped run
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli run
+dhcli run <task> [flags]
+Run a function, or with a subcommand a function, a workflow or a trigger
+  -f, --file string      YAML or JSON run definition: its name, metadata and spec are used
+  -i, --fn-id string     id of the function, instead of its name
+  -n, --fn-name string   name of the function: its latest version
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli run function
+dhcli run function [id] [flags]
+Run a task of a function, by id or the latest version by name
+aliases: functions
+  -f, --file string      YAML or JSON run definition: its name, metadata and spec are used
+  -n, --name string      run the latest version with this name, instead of an id
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+  -t, --task string      task to run: its kind (python+job) or only its action (job)
+
+## dhcli run trigger
+dhcli run trigger [id] [flags]
+Start a trigger, by id or the latest version by name
+aliases: triggers
+  -n, --name string      run the latest version with this name, instead of an id
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli run workflow
+dhcli run workflow [id] [flags]
+Run a task of a workflow, by id or the latest version by name
+aliases: workflows
+  -f, --file string      YAML or JSON run definition: its name, metadata and spec are used
+  -n, --name string      run the latest version with this name, instead of an id
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+  -t, --task string      task to run: its kind (python+job) or only its action (job)
+
+## dhcli services
+dhcli services [flags]
+List the services: runs with action serve, RUNNING unless --state is given
+  -k, --kind string      filter by kind
+  -n, --name string      filter by name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+  -s, --state string     filter by state (default RUNNING)
+
+## dhcli stop
+dhcli stop <id> [flags]
+Stop a run, or with a subcommand a trigger
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli stop trigger
+dhcli stop trigger [id] [flags]
+Stop a trigger by id, or its latest version by name
+aliases: triggers
+  -n, --name string      stop the latest version with this name, instead of an id
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli update
+dhcli update <entity> [flags]
+Replace an entity with the whole object of a file
+
+## dhcli update artifact
+dhcli update artifact <id> [flags]
+Replace an artifact with the whole object of a file
+aliases: artifacts
+  -f, --file string          YAML or JSON file with the whole object (required)
+      --force[=true|false]   also replace the spec; requires the owner or an admin
+  -o, --out string           output format (short, json, yaml)
+  -p, --project string       project (default $PROJECT_NAME)
+
+## dhcli update containerimage
+dhcli update containerimage <id> [flags]
+Replace a container image with the whole object of a file
+aliases: containerimages
+  -f, --file string          YAML or JSON file with the whole object (required)
+      --force[=true|false]   also replace the spec; requires the owner or an admin
+  -o, --out string           output format (short, json, yaml)
+  -p, --project string       project (default $PROJECT_NAME)
+
+## dhcli update dataitem
+dhcli update dataitem <id> [flags]
+Replace a data item with the whole object of a file
+aliases: dataitems
+  -f, --file string          YAML or JSON file with the whole object (required)
+      --force[=true|false]   also replace the spec; requires the owner or an admin
+  -o, --out string           output format (short, json, yaml)
+  -p, --project string       project (default $PROJECT_NAME)
+
+## dhcli update extension
+dhcli update extension <id> [flags]
+Replace an extension with the one in a file
+aliases: extensions
+  -f, --file string      YAML or JSON file with the whole object (required)
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+
+## dhcli update function
+dhcli update function <id> [flags]
+Replace a function with the whole object of a file
+aliases: functions
+  -f, --file string          YAML or JSON file with the whole object (required)
+      --force[=true|false]   also replace the spec; requires the owner or an admin
+  -o, --out string           output format (short, json, yaml)
+  -p, --project string       project (default $PROJECT_NAME)
+
+## dhcli update model
+dhcli update model <id> [flags]
+Replace a model with the whole object of a file
+aliases: models
+  -f, --file string          YAML or JSON file with the whole object (required)
+      --force[=true|false]   also replace the spec; requires the owner or an admin
+  -o, --out string           output format (short, json, yaml)
+  -p, --project string       project (default $PROJECT_NAME)
+
+## dhcli update project
+dhcli update project <name> [flags]
+Replace a project with the whole object of a file
+aliases: projects
+  -f, --file string          YAML or JSON file with the whole object (required)
+      --force[=true|false]   also replace the spec; requires the owner or an admin
+  -o, --out string           output format (short, json, yaml)
+
+## dhcli update run
+dhcli update run <id> [flags]
+Replace a run with the whole object of a file
+aliases: runs
+  -f, --file string          YAML or JSON file with the whole object (required)
+      --force[=true|false]   also replace the spec; requires the owner or an admin
+  -o, --out string           output format (short, json, yaml)
+  -p, --project string       project (default $PROJECT_NAME)
+
+## dhcli update task
+dhcli update task <id> [flags]
+Replace a task with the whole object of a file
+aliases: tasks
+  -f, --file string          YAML or JSON file with the whole object (required)
+      --force[=true|false]   also replace the spec; requires the owner or an admin
+  -o, --out string           output format (short, json, yaml)
+  -p, --project string       project (default $PROJECT_NAME)
+
+## dhcli update trigger
+dhcli update trigger <id> [flags]
+Replace a trigger with the whole object of a file
+aliases: triggers
+  -f, --file string          YAML or JSON file with the whole object (required)
+      --force[=true|false]   also replace the spec; requires the owner or an admin
+  -o, --out string           output format (short, json, yaml)
+  -p, --project string       project (default $PROJECT_NAME)
+
+## dhcli update workflow
+dhcli update workflow <id> [flags]
+Replace a workflow with the whole object of a file
+aliases: workflows
+  -f, --file string          YAML or JSON file with the whole object (required)
+      --force[=true|false]   also replace the spec; requires the owner or an admin
+  -o, --out string           output format (short, json, yaml)
+  -p, --project string       project (default $PROJECT_NAME)
+
+## dhcli upload
+dhcli upload <entity> [flags]
+Upload files into an artifact, a dataitem or a model
+
+## dhcli upload artifact
+dhcli upload artifact [id] [flags]
+Upload files into an artifact, or a new one
+aliases: artifacts
+      --add[=true|false]         add files to the folder of an existing entity, also when READY
+  -f, --file string              local file or folder to upload
+  -k, --kind string              kind of the new entity
+  -n, --name string              create a new entity, or a new version, with this name
+  -o, --out string               output format (short, json, yaml)
+      --overwrite[=true|false]   with --add, replace files that exist
+  -p, --project string           project (default $PROJECT_NAME)
+
+## dhcli upload dataitem
+dhcli upload dataitem [id] [flags]
+Upload files into a dataitem, or a new one
+aliases: dataitems
+      --add[=true|false]         add files to the folder of an existing entity, also when READY
+  -f, --file string              local file or folder to upload
+  -k, --kind string              kind of the new entity
+  -n, --name string              create a new entity, or a new version, with this name
+  -o, --out string               output format (short, json, yaml)
+      --overwrite[=true|false]   with --add, replace files that exist
+  -p, --project string           project (default $PROJECT_NAME)
+
+## dhcli upload model
+dhcli upload model [id] [flags]
+Upload files into a model, or a new one
+aliases: models
+      --add[=true|false]         add files to the folder of an existing entity, also when READY
+  -f, --file string              local file or folder to upload
+  -k, --kind string              kind of the new entity
+  -n, --name string              create a new entity, or a new version, with this name
+  -o, --out string               output format (short, json, yaml)
+      --overwrite[=true|false]   with --add, replace files that exist
+  -p, --project string           project (default $PROJECT_NAME)
+
+## dhcli use
+dhcli use <environment> [flags]
+Make an environment the default
+
