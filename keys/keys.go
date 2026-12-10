@@ -36,40 +36,6 @@ const (
 	MinApiLevel = 10
 
 	// API level required for individual commands; 0 means no restriction
-	LoginMin   = 10
-	LoginMax   = 0
-	CreateMin  = 10
-	CreateMax  = 0
-	ListMin    = 10
-	ListMax    = 0
-	GetMin     = 10
-	GetMax     = 0
-	UpdateMin  = 10
-	UpdateMax  = 0
-	DeleteMin  = 10
-	DeleteMax  = 0
-	StopMin    = 10
-	StopMax    = 0
-	LogMin     = 10
-	LogMax     = 0
-	MetricsMin = 10
-	MetricsMax = 0
-	EventsMin  = 10
-	EventsMax  = 0
+	LoginMin = 10
+	LoginMax = 0
 )
-
-// Resources maps plural resource names to their accepted aliases.
-var Resources = map[string][]string{
-	"artifacts":       {"artifact"},
-	"containerimages": {"containerimage"},
-	"dataitems":       {"dataitem"},
-	"extensions":      {"extension"},
-	"functions":       {"function", "fn"},
-	"models":          {"model"},
-	"projects":        {"project"},
-	"runs":            {"run"},
-	//secret is disabled because it has a custom API, needs the resource handler
-	// "secrets":         {"secret"},
-	"triggers":  {"trigger"},
-	"workflows": {"workflow"},
-}

@@ -1,6 +1,6 @@
 ---
 name: dh-orchestrate-workflow
-description: Author multi-step DAG pipelines in Python using Hera (Argo) or KFP DSL, compile and execute workflows via the SDK fallback, and schedule automated recurring triggers.
+description: Author multi-step DAG pipelines in Python using Hera (Argo) or KFP DSL, compile and execute workflows via `dhcli run workflow`, and schedule automated recurring triggers.
 ---
 
 # Skill: Orchestrating Workflow DAGs & Automated Triggers
@@ -71,17 +71,21 @@ spec:
 dhcli create workflows -p <project> -f workflow.yaml
 ```
 
-### Step 3: Build & Execute the Pipeline (SDK Fallback)
-Because `dhcli run` does not target `/workflows`, run `build` and `pipeline` via the one-line SDK fallback:
+### Step 3: Build & Execute the Pipeline
+Run the `build` task, wait for its run to reach `COMPLETED`, then run the `pipeline` task with its parameters (`-t build` means `hera+build` for a `hera` workflow):
 
 ```bash
-python3 -c '
-import digitalhub as dh
-wf = dh.get_project("<project>").get_workflow("training-pipeline")
-wf.run("build", wait=True)
-run = wf.run("pipeline", parameters={"dataset_key": "store://<project>/dataitem/table/dataset:latest"})
-print("Pipeline Run ID:", run.id)
-'
+dhcli run workflow -p <project> -n training-pipeline -t build -o json        # note the run id
+dhcli get run <build-run-id> -p <project> -o json | jq -r '.status.state'     # repeat until COMPLETED
+```
+```yaml
+# pipeline-run.yaml
+spec:
+  parameters:
+    dataset_key: "store://<project>/dataitem/table/dataset:latest"
+```
+```bash
+dhcli run workflow -p <project> -n training-pipeline -t pipeline -f pipeline-run.yaml
 ```
 
 ### Step 4: Attach a Cron or Lifecycle Trigger (Optional)

@@ -18,8 +18,8 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
    - **In-Container Side (`digitalhub` Python SDK)**: Used **inside** `.py` handler scripts (`def handler(project, run, ...):`) and pipeline scripts (`def pipeline():`) to read inputs (`di.as_df()`, `art.download()`) and log outputs (`project.log_dataitem()`, `project.log_sklearn()`, `project.log_mlflow()`, `project.log_artifact()`, `run.log_metric()`).
 3. **Verified `dhcli` Command Rules**:
    - **No `dhcli execute` command exists**: Always trigger function runs via `dhcli run <kind>+<action> -p <project> -n <fn-name> [-f run.yaml]`.
-   - **How `dhcli run` processes `-f run.yaml`**: `dhcli run` extracts **only the `spec:` block** from `run.yaml`, automatically resolves/creates the `Task`, and injects `spec.task`, `spec.function`, and `spec.local_execution: false`. Do **not** hand-write `spec.function` or `spec.task` inside `run.yaml` when using `dhcli run`.
-   - **`dhcli upload` requires singular resource names**: When uploading a new entity (`dhcli upload <resource> -p <project> -n <name> -f <path>`), always pass the **singular** resource name (`artifact`, `dataitem`, or `model`) because `dhcli upload` sets the entity's `kind` to the `<resource>` argument.
+   - **How `dhcli run` processes `-f run.yaml`**: `dhcli run <task>` (and `dhcli run workflow -t <task>` for workflows) takes the `name`, `metadata` and `spec:` of `run.yaml`, sets `spec.task` to the task kind (`job` alone means `<function-kind>+job`) and `spec.function` (or `spec.workflow`) to the function's reference; Core then finds or creates the `Task`. Do **not** hand-write `spec.function` or `spec.task` inside `run.yaml` when using `dhcli run`.
+   - **`dhcli upload` creates the entity when given a name**: `dhcli upload <artifact|dataitem|model> -p <project> -n <name> -f <path>` creates it with the entity's base kind (`artifact`, `dataitem`, `model`); pass `-k` for another kind (e.g. `-k table`). Adding files to a `READY` entity requires its id and `--add`.
    - **Never pass `-f` (`--follow`) to `dhcli log` or `dhcli metrics`** in an automated agent tool call—it blocks indefinitely.
    - **`dhcli log` shows one container at a time**: Without `-c`, it prints the first container (usually the init container) and lists all containers on stderr. Pass `-c <container-name>` (e.g. `c-<runtime>-<run-id>`) to read the main container.
 4. **Critical YAML Schema Rules (`digitalhub-core/schemas/specs/`)**:
@@ -109,6 +109,6 @@ When executing a multi-step platform task, load and follow the corresponding pro
 
 - [ ] `project` and `name` obey RFC-1123 (`^[a-z0-9-]+$`, max 63 chars).
 - [ ] For `python` / `dbt` / `hera` / `kfp` / `openinference` / `guardrail` / `flower-*`, source code is nested under `spec.source.base64` (single-line Base64) and `spec.source.handler` is a valid `snake_case` function name.
-- [ ] When uploading a new entity via `dhcli upload`, the `<resource>` argument is **singular** (`artifact`, `dataitem`, or `model`).
+- [ ] When uploading a new entity via `dhcli upload`, the kind is the entity's base kind unless `-k` is given (e.g. `dhcli upload dataitem -n sales -k table -f sales.csv`).
 - [ ] When running a function via `dhcli run <kind>+<action> -p <project> -n <fn-name> -f run.yaml`, `run.yaml` contains `spec:` with `inputs` (`store://...`), `parameters`, and `resources`—and does **not** hardcode `spec.function` or `spec.task`.
 - [ ] All `spec.envs[].value` entries are quoted strings, and sensitive tokens are referenced via `spec.secrets` rather than plaintext env vars.

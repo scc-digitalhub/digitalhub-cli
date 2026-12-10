@@ -1,40 +1,28 @@
-// SPDX-FileCopyrightText: © 2025 DSLab - Fondazione Bruno Kessler
+// SPDX-FileCopyrightText: © 2026 DSLab - Fondazione Bruno Kessler
 //
 // SPDX-License-Identifier: Apache-2.0
 
 package cmd
 
 import (
-	"log"
-
 	"dhcli/handlers/config"
+	"dhcli/output"
 	"dhcli/pkg"
-	"dhcli/pkg/flags"
 
 	"github.com/spf13/cobra"
 )
 
-var configCmd = func() *cobra.Command {
-	outFlag := flags.NewStringFlag("out", "o", "output format (short, json, yaml)", "")
-	providerFlag := flags.NewStringFlag("provider", "p", "filter config by provider (e.g. dhcore, trino, s3)", "")
-
+func init() {
+	var o config.Options
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Print current environment configuration (non-secret values)",
-		Run: func(cmd *cobra.Command, args []string) {
-			err := config.ConfigHandler(*outFlag.Value, *providerFlag.Value)
-			if err != nil {
-				log.Fatalf("Config failed: %v", err)
-			}
+		Short: "Print the configuration of the environment, without secrets",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return config.Run(cmd.OutOrStdout(), o)
 		},
 	}
-
-	flags.AddFlag(cmd, &outFlag)
-	flags.AddFlag(cmd, &providerFlag)
-
-	return cmd
-}()
-
-func init() {
-	pkg.RegisterCommand(configCmd)
+	cmd.Flags().StringVarP(&o.Output, "out", "o", "", output.FormatUsage)
+	cmd.Flags().StringVarP(&o.Provider, "provider", "p", "", "only the entries of a provider, e.g. dhcore, s3, trino")
+	pkg.RegisterCommand(cmd)
 }

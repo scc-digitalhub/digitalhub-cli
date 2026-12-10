@@ -51,87 +51,76 @@ brew install dhcli
 
 ## Commands
 
-Run `dhcli --help` to see the available commands, or `dhcli <command> --help` for
-command-specific usage and flags. The commands below operate on the selected
-environment unless noted otherwise.
+Commands on Core's entities read `dhcli <verb> <entity>`: the verb is what to do, the entity
+what to do it to, e.g. `dhcli create artifact`, `dhcli get run`. Each `<verb> <entity>` has
+its own flags: run `dhcli <verb> --help` to list its entities, and `dhcli <verb> <entity>
+--help` for its arguments and flags. Entities also accept their plural (`dhcli list runs`).
+The commands on runs (`run`, `stop`, `resume`, `log`, `services`, `proxy`, `port-forward`) are
+listed below.
+
+The entities are `project`, `artifact`, `dataitem`, `model`, `function`, `workflow`, `task`,
+`run`, `trigger`, `containerimage` and `extension`. Commands work on the selected environment;
+the global `--env` (`-e`) flag selects another registered one.
+
+### Entities
+
+| Command | Entities | Description |
+| --- | --- | --- |
+| `create <entity>` | all | Create from a YAML or JSON file (`-f`) or from flags (`-n`, `-k`, `--description`, `--labels`); flags override the file. `-r` drops the file's id so that Core assigns one. `create project [name]` takes the name as argument. |
+| `get <entity> [id]` | all | Print one by id or, for versioned entities, its latest version by name (`-n`). |
+| `list <entity>` | all | List, filtered by `-n`, `-k`, `-s` (state) and per-entity filters, e.g. `list run --function`, `--task`, `--action`. Versioned entities show the latest versions; `-n` lists every version of a name. |
+| `update <entity> <id>` | all | Replace with the whole object in a file (`-f`). `--force` also replaces the spec. |
+| `delete <entity> [id]` | all | Delete by id or, for versioned entities, every version of a name (`-n`). Asks for confirmation unless `-y`. Deleting a project deletes what it contains. |
+| `events <entity> [id]` | all but extension | Print the events Core pushes for the entity, or one of them, until Ctrl+C. |
+| `run <entity> [id]` | function, workflow, trigger | `run function` and `run workflow` create a run of a task (`-t`): its kind (`python+job`) or its action only (`job`). Core finds or creates the task. A run definition (`-f`) gives the run's name, metadata and spec. `run trigger` starts a trigger. |
+| `stop trigger [id]` | trigger | Stop a trigger. |
+| `metrics [entity]` | project, run | The resources the instance, a project or a run uses. `-f` refreshes every `--interval` (15s). |
+| `upload <entity> [id]` | artifact, dataitem, model | Upload a file or folder (`-f`) into an entity, or into a new one named with `-n`. Core assigns the path when there is none; the entity ends `READY`, or `ERROR` with the cause. `--add` adds files to the folder of an entity, also when `READY`; `--overwrite` replaces files that exist. |
+| `download <entity> [id]` | artifact, dataitem, model | Download the files of an entity, by id or the latest version by name, to `-d` (by default, here). `--overwrite` replaces local files. |
+
+Commands on entities inside a project take `-p, --project`, or the project in the
+`PROJECT_NAME` environment variable. `-o, --out` selects the output: `short` (default),
+`json` or `yaml`.
+
+Extensions are created and listed through the project or entity they extend, and read,
+updated and deleted by id:
+
+```sh
+dhcli list extension project my-project
+dhcli create extension dataitem <dataitem-id> -p my-project -f extension.yaml
+dhcli get extension <extension-id> -p my-project
+```
+
+Upload progress is shown on a terminal; with `-v` a line per file is kept.
+
+### Runs
 
 | Command | Description |
 | --- | --- |
-| `config` | Show the selected environment's non-secret configuration. Use the provider filter to show only one provider's settings. |
-| `credentials` | Show credentials for the selected environment, optionally filtered by provider. **Output can contain secrets; handle it securely.** |
-| `create <resource>` | Create a resource from a YAML definition. Projects can instead be created with a name; use `--reset-id` when the server must assign a new resource ID. |
-| `delete <resource> [<id>]` | Delete a resource by ID, or use `--name` to target all versions by name. Confirmation is requested unless skipped; project deletion can optionally cascade to related resources. |
-| `download <resource> [<id>]` | Download a resource's S3 content to a file or directory. Select by ID or name, and choose the destination and optional output format. |
-| `events <resource> [id]` | Subscribe to real-time push events for a resource type, optionally scoped to an ID. Project and name filters are applied client-side; press Ctrl+C to disconnect. |
-| `extension <action> <parent-resource> <parent-id> [id]` | Create, update, delete, retrieve, or list extensions attached to a project or resource. Actions that target one extension require its ID; create and update require a YAML file. IDs from YAML are retained unless reset, so reusing another parent's ID may affect that extension. Core replaces the complete extension list, so concurrent updates can overwrite one another. |
-| `get <resource> [<id>]` | Retrieve a resource by ID or name. If no ID is supplied, use `--name` to retrieve the latest version; `--out` selects the output format. |
-| `init [path]` | Initialize a Python virtual environment, write `.env`, install agent templates, and write a local `.dhcore.ini`, in that order. Use `--venv`, `--env-file`, `--agent`, and/or `--config` to select only specific steps. |
-| `list <resource>` | List resources, optionally filtering by name, kind, or state. `--name` lists all versions matching that name. |
-| `list-env` | List the environments registered in the CLI configuration. |
-| `log <id>` | Read logs for a run. Supply its project; use `--container` to select a container and `--follow` to keep streaming logs. |
-| `login` | Authenticate to an environment using OAuth2 PKCE, or provide a personal access token for a non-interactive login. |
-| `metrics` | Read instance-wide metrics. Use `metrics project [name]` or `metrics run <id>` to scope metrics to a project or run. `--follow` refreshes every 15 seconds. |
-| `port-forward [run-id]` | Start a local HTTP forward to a running service. Resolve the run by ID, function name, or run name; the project is required. |
-| `proxy [run-id]` | Open a browser with authenticated access to a running service. Resolve the run by ID, function name, or run name; the project is required. Unlike port forwarding, browser traffic goes directly to the remote service. |
-| `refresh` | Refresh the access token for the selected environment. |
-| `register <endpoint>` | Register a Core endpoint as an environment. Use `--env` to name/select the environment and `--force` to replace an existing environment with a different endpoint. |
-| `remove <environment>` | Remove a registered environment from the CLI configuration. |
-| `run <task>` | Run a function/task in a project. Identify the function by name or ID, or provide its YAML definition. |
-| `services` | List serving runs in a project. Filter by name, kind, or state; `--name` lists all versions. |
-| `stop <id>` | Stop a run in the specified project. |
-| `update <resource> <id>` | Update a resource from a YAML definition. The ID identifies the resource to update. |
-| `upload <resource> [<id>]` | Upload a file or directory to S3. Provide an ID to update an existing resource; omit it to create a new artifact, for which a name is required. |
-| `use <environment>` | Set the default registered environment used by subsequent commands. |
+| `run <task>` | Run a function, the latest version by name (`-n, --fn-name`) or by id (`-i, --fn-id`): the same as `run function -t <task>`. The task is its kind (`python+job`) or its action only (`job`). |
+| `stop <id>` | Stop a run. |
+| `resume <id>` | Resume a stopped run. |
+| `log <id>` | Print the log of a run, one container at a time: `-c` chooses it, by default the first one; the containers are listed on stderr. `-f` follows the log until Ctrl+C. |
+| `services` | List the services: serve runs, `RUNNING` unless `-s` is given, with their URL. Filtered by `-n` and `-k`. |
+| `proxy [run-id]` | Open the browser on the service a run exposes, authenticated with the environment's proxy; the browser then talks to the service directly. |
+| `port-forward [run-id]` | Forward a local port (`-l`, default: a free one) to the service a run exposes, through the environment's proxy, renewing the credentials as they expire. Listens on loopback unless `--address` is given. |
 
-### Arguments and parameters
+`proxy` and `port-forward` select the run by id, by name (`-n`), or as the latest `RUNNING`
+serve run of a function (`-f, --function`); the run picked is printed.
 
-In command syntax, `<value>` is required and `[value]` is optional. `resource`
-is the Core resource type; `id` identifies a resource or run. Commands acting on
-resources inside a project generally require `--project` (`-p`), unless the
-resource is a project or the project name is set in the `PROJECT_NAME`
-environment variable.
-The global `--env` (`-e`) flag selects a registered environment.
+### Environments and workspace
 
-The following command-specific arguments and flags are available:
-
-| Command | Arguments and flags |
+| Command | Description |
 | --- | --- |
-| `config` | `-e, --env`: environment; `-o, --out`: output format (`short`, `json`, or `yaml`); `-p, --provider`: filter settings by provider (for example `dhcore`, `trino`, or `s3`). |
-| `credentials` | `-e, --env`: environment; `-o, --out`: output format (`short`, `json`, or `yaml`); `-p, --provider`: filter credentials by provider. |
-| `create <resource>` | `-e, --env`: environment; `-p, --project`: parent project for non-project resources; `-n, --name`: project name; `-f, --file`: YAML resource definition (required except when creating a project by name); `-r, --reset-id`: remove the YAML ID so Core assigns a new one. |
-| `delete <resource> [<id>]` | `-e, --env`: environment; `-p, --project`: project for non-project resources; `-n, --name`: delete by name, including all versions; `-y, --confirm`: skip confirmation; `-c, --cascade`: also delete related resources when deleting a project. Supply either an ID or a name. |
-| `download <resource> [<id>]` | `-e, --env`: environment; `-p, --project`: project for non-project resources; `-n, --name`: select the latest version by name; `-d, --destination`: output file or directory; `-o, --out`: output format (`short`, `json`, or `yaml`); `-v, --verbose`: show verbose progress/logging. |
-| `events <resource> [id]` | `-e, --env`: environment; `-o, --out`: event format (`short`, `json`, or `yaml`); `-p, --project`: filter events by project; `-n, --name`: filter by resource name. |
-| `extension <action> <parent-resource> <parent-id> [id]` | `action` is `create`, `update`, `delete`, `get`, or `list`. `parent-resource` can be `project`, `artifact`, `dataitem`, `function`, `model`, or `workflow`; `parent-id` is its identifier. Non-project parents require `-p, --project`. `get`, `update`, and `delete` require the final extension `id`. `-e, --env` selects an environment; `-f, --file` supplies the YAML definition for create/update; `-o, --out` formats get/list output (`yaml` by default; `short` or `json` also supported); `-r, --reset-id` removes the YAML ID on create so Core assigns one. Without `--reset-id`, a provided ID is retained. Updates retain the target ID and replace that extension's definition. |
-| `get <resource> [<id>]` | `-e, --env`: environment; `-p, --project`: project for non-project resources; `-n, --name`: retrieve the latest version by name; `-o, --out`: output format (`short`, `json`, or `yaml`). |
-| `init [path]` | `path`: virtual-environment location (default `.venv`), valid when the venv step is selected. `-e, --env`: registered environment to use; `--environment`: alternative environment selector, which overrides `--env` if both are provided. `--venv`, `--env-file`, `--agent`, and `--config` select the steps to run; without any of them all four run. `--pre` includes pre-release packages and requires the venv step. `--overwrite` updates an existing venv without prompting and overwrites/merges existing files for the selected steps. `--skip-gitignore` skips the final `.gitignore` update. The former `init --env` export flag has been renamed to `--env-file`. |
-| `list <resource>` | `-e, --env`: environment; `-p, --project`: project for non-project resources; `-o, --out`: output format (`short` by default; `json` or `yaml` also supported); `-n, --name`: list all versions for a name; `-k, --kind` and `-s, --state`: filter by kind and state. |
-| `log <id>` | `id`: run ID; `-e, --env`: environment; `-p, --project`: project; `-c, --container`: container ID; `-f, --follow`: keep streaming/refreshing logs. |
-| `login` | `-e, --env`: environment; `--pat`: personal access token for non-interactive authentication. The token can also be supplied through `DHCORE_PERSONAL_ACCESS_TOKEN` or `DHCORE_PAT`. |
-| `metrics` | `-e, --env`: environment; `-o, --out`: output format (`short`, `json`, or `yaml`); `-f, --follow`: refresh metrics every 15 seconds. |
-| `metrics project [name]` | `name`: project name (optional if provided with `-p`); `-e, --env`: environment; `-p, --project`: project name; `-o, --out`: output format; `-f, --follow`: refresh every 15 seconds. |
-| `metrics run <id>` | `id`: run ID; `-e, --env`: environment; `-p, --project`: project name (required); `-o, --out`: output format; `-f, --follow`: refresh every 15 seconds. |
-| `port-forward [run-id]` | Exactly one selector: `run-id` (the run ID), `-f, --function <name>` (the most recent `RUNNING` service run of that function, any version) or `-n, --name <run name>` (the most recent `RUNNING` service run with that exact name); the run picked is printed. `-e, --env`: environment; `-p, --project`: required project; `-l, --local-port`: local listening port (random if omitted); `--address`: local address to listen on, an IP address or `localhost` (default `127.0.0.1`; any other address lets other hosts use the service with your credentials). |
-| `proxy [run-id]` | Exactly one selector: `run-id` (the run ID), `-f, --function <name>` (the most recent `RUNNING` service run of that function, any version) or `-n, --name <run name>` (the most recent `RUNNING` service run with that exact name); the run picked is printed. `-e, --env`: environment; `-p, --project`: required project. |
-| `refresh` | `-e, --env`: environment whose access token should be refreshed. |
-| `register <endpoint>` | `endpoint`: Core instance URL; `-e, --env`: environment name; `-f, --force`: replace an existing environment if its endpoint differs. |
-| `run <task>` | `task`: task/action to run; `-e, --env`: environment; `-p, --project`: project; `-n, --fn-name`: function name; `-i, --fn-id`: function ID; `-f, --file`: YAML function/resource definition. Use a function name or ID to select the function. |
-| `services` | `-e, --env`: environment; `-p, --project`: project (required); `-o, --out`: output format (`short` by default; `json` or `yaml` also supported); `-n, --name`: list all versions of a service; `-k, --kind` and `-s, --state`: filter by kind and state. |
-| `stop <id>` | `id`: run ID; `-e, --env`: environment; `-p, --project`: project. |
-| `update <resource> <id>` | `resource` and `id`: resource type and target ID; `-e, --env`: environment; `-p, --project`: project for non-project resources; `-f, --file`: YAML definition to apply (required). |
-| `upload <resource> [<id>]` | `resource` and optional `id`: resource type and existing resource ID; `-e, --env`: environment; `-p, --project`: project for non-project resources; `-f, --file`: required file or directory to upload; `-n, --name`: required when creating a new artifact without an ID; `-v, --verbose`: show verbose progress/logging. |
-| `use <environment>` | `environment`: name of the registered environment to make the default. |
-| `remove <environment>` | `environment`: name of the registered environment to remove. |
-| `list-env` | No arguments or command-specific flags. |
-
-For example, list a project's extensions, create an extension for a data item,
-or retrieve one by its ID:
-
-```sh
-dhcli extension list project my-project
-dhcli extension create -p my-project -f extension.yaml dataitem my-dataitem
-dhcli extension get -p my-project dataitem my-dataitem extension-id
-```
+| `register <endpoint>` | Register a Core endpoint as an environment, named with `--env`. `-f, --force` replaces an environment registered with another endpoint; `--overwrite` wipes its configuration and credentials first. |
+| `login` | Log in to the environment in the browser (OAuth2 with PKCE), or with a personal access token: `--pat`, `DHCORE_PERSONAL_ACCESS_TOKEN` or `DHCORE_PAT`. |
+| `refresh` | Renew the access token of the environment. |
+| `use <environment>` | Make a registered environment the default. |
+| `remove <environment>` | Remove a registered environment. |
+| `list-env` | List the registered environments. |
+| `config` | Print the environment's configuration, without secrets; `-p, --provider` filters by provider (`dhcore`, `s3`, `trino`, ...). |
+| `credentials` | Print the environment's credentials, renewed when needed; `-p, --provider` filters by provider. **The output contains secrets.** |
+| `init [path]` | Initialize a Python virtual environment (at `path`, default `.venv`), write `.env`, install agent templates and write a local `.dhcore.ini`, in that order. `--venv`, `--env-file`, `--agent` and `--config` select steps; `--pre` includes pre-release packages; `--overwrite` updates without asking; `--skip-gitignore` leaves `.gitignore` alone. |
 
 Root flags `-v, --verbose` enable verbose output. `--debug` logs each HTTP
 request's method, URL path and response status, without headers, query strings

@@ -24,9 +24,9 @@ Use this procedural workflow whenever uploading local files/directories to the p
 ## 2. Step-by-Step Procedure
 
 ### Scenario A: Upload a Local File or Directory to S3 (`dhcli upload`)
-`dhcli upload` generates a new version UUID, streams the local file or folder to `s3://datalake/<project>/<resource>/<name>/<uuid>/...`, and transitions the entity state from `CREATED` to `READY`.
+`dhcli upload` with `-n` creates a new entity (a new version when the name exists), writes the local file or folder to the path Core assigns (`spec.path`), and moves the entity from `CREATED` through `UPLOADING` to `READY` (or `ERROR`, with the cause in `status.message`).
 
-> **CRITICAL RULE**: Always pass the **singular** resource name (`artifact`, `dataitem`, or `model`) to `dhcli upload` when creating a new entity, because `dhcli upload` sets the entity `kind` equal to the `<resource>` argument.
+> **Kind**: a new entity gets the base kind of the entity (`artifact`, `dataitem`, `model`); pass `-k` for a typed kind, e.g. `-k table` or `-k sklearn`.
 
 ```bash
 # Upload an unstructured file or archive as kind: artifact
@@ -50,7 +50,11 @@ dhcli upload artifact <uuid> -p <project> -f ./more-files --add
 ```
 
 ### Scenario B: Upload a Local File into a Typed Kind (`table`, `sklearn`, `mlflow`, `huggingface`)
-When you need a specific sub-kind such as `kind: table` (for Dataitems) or `kind: sklearn` / `mlflow` / `huggingface` (for Models):
+When you need a specific sub-kind such as `kind: table` (for Dataitems) or `kind: sklearn` / `mlflow` / `huggingface` (for Models), pass it with `-k`:
+```bash
+dhcli upload dataitem -p <project> -n <dataset-name> -k table -f ./data.parquet
+```
+When the entity needs more than a kind (a description, a spec), define it first and upload into it:
 1. Create the typed metadata manifest first via `dhcli create`:
    ```yaml
    # table.yaml

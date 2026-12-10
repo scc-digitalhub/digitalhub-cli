@@ -1,24 +1,21 @@
-// SPDX-FileCopyrightText: © 2025 DSLab - Fondazione Bruno Kessler
+// SPDX-FileCopyrightText: © 2026 DSLab - Fondazione Bruno Kessler
 //
 // SPDX-License-Identifier: Apache-2.0
 
 package cmd
 
 import (
-	"dhcli/handlers/environment"
+	"dhcli/handlers/listenv"
 	"dhcli/pkg"
 
 	"github.com/spf13/cobra"
 )
 
-var listEnvCmd = &cobra.Command{
-	Use:   "list-env",
-	Short: "List available environments",
-	Run: func(cmd *cobra.Command, args []string) {
-		environment.ListEnvHandler()
-	},
-}
-
 func init() {
-	pkg.RegisterCommand(listEnvCmd)
+	pkg.RegisterCommand(&cobra.Command{
+		Use:   "list-env",
+		Short: "List the environments",
+		Args:  cobra.NoArgs,
+		RunE:  func(cmd *cobra.Command, _ []string) error { return listenv.Run(cmd.OutOrStdout()) },
+	})
 }

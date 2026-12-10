@@ -5,17 +5,12 @@
 package utils
 
 import (
-	"bufio"
-	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"reflect"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -96,76 +91,6 @@ func ReflectValue(v interface{}) string {
 	}
 }
 
-func TranslateFormat(format string) string {
-	switch strings.ToLower(format) {
-	case "json":
-		return "json"
-	case "yaml", "yml":
-		return "yaml"
-	default:
-		return "short"
-	}
-}
-
-func TranslateEndpoint(resource string) string {
-	for key, val := range keys.Resources {
-		if key == resource || slices.Contains(val, resource) {
-			return key
-		}
-	}
-	logger.Error(fmt.Sprintf("Resource '%v' is not supported.", resource))
-	os.Exit(1)
-	return ""
-}
-
-func GetFirstIfList(m map[string]interface{}) (map[string]interface{}, error) {
-	if content, ok := m["content"]; ok && reflect.ValueOf(content).Kind() == reflect.Slice {
-		contentSlice := content.([]interface{})
-		if len(contentSlice) >= 1 {
-			return contentSlice[0].(map[string]interface{}), nil
-		}
-		return nil, errors.New("resource not found")
-	}
-	return m, nil
-}
-
-func WaitForConfirmation(msg string) {
-	for {
-		buf := bufio.NewReader(os.Stdin)
-		log.Printf("%s", msg)
-		userInput, err := buf.ReadBytes('\n')
-		if err != nil {
-			log.Printf("Error in reading user input: %v\n", err)
-			os.Exit(1)
-		}
-		yn := strings.TrimSpace(string(userInput))
-		switch strings.ToLower(yn) {
-		case "y", "":
-			return
-		case "n":
-			log.Println("Cancelling.")
-			os.Exit(0)
-		default:
-			log.Println("Invalid input, must be y or n")
-		}
-	}
-}
-
-func PrintCommentForYaml(args ...string) {
-	// fmt.Printf("# Generated on: %v\n", time.Now().Round(0))
-	// fmt.Printf("#   from environment: %v (core version %v)\n", viper.GetString(keys.DhCoreName), viper.GetString("dhcore_version"))
-	// fmt.Printf("#   found at: %v\n", viper.GetString(keys.DhCoreEndpoint))
-	var parts []string
-	for _, s := range args {
-		if s != "" {
-			parts = append(parts, s)
-		}
-	}
-	if len(parts) > 0 {
-		fmt.Printf("#   with parameters: %v\n", strings.Join(parts, " "))
-	}
-}
-
 func CheckApiLevel(apiLevelKey string, min, max int) {
 	logger.Info(fmt.Sprintf("Checking API level for %v command...", viper.GetString(apiLevelKey)))
 
@@ -237,35 +162,4 @@ func FetchConfig(configURL string) (map[string]interface{}, error) {
 		return nil, err
 	}
 	return config, nil
-}
-
-func PrintResponseState(resp []byte) error {
-	var m map[string]interface{}
-	if err := json.Unmarshal(resp, &m); err != nil {
-		return err
-	}
-	if status, ok := m["status"].(map[string]interface{}); ok {
-		if state, ok := status["state"].(string); ok {
-			logger.Success(fmt.Sprintf("Core response successful, new state: %v", state))
-			return nil
-		}
-	}
-	logger.Warn("Core response successful, but unable to confirm new state.")
-	return nil
-}
-
-func PrettyJSON(b []byte) string {
-	var out bytes.Buffer
-	if err := json.Indent(&out, b, "", "  "); err != nil {
-		return string(b) // fallback non indentato
-	}
-	return out.String()
-}
-
-// ResolveProject returns the project identifier, falling back to env var if empty
-func ResolveProject(project string) string {
-	if project != "" {
-		return project
-	}
-	return os.Getenv("PROJECT_NAME")
 }

@@ -1,0 +1,129 @@
+// SPDX-FileCopyrightText: © 2026 DSLab - Fondazione Bruno Kessler
+//
+// SPDX-License-Identifier: Apache-2.0
+
+package cmd_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"dhcli/internal/corestub"
+	"dhcli/pkg"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+)
+
+// dhcli runs the command line args against stub, as the binary does, and returns its output.
+func dhcli(t *testing.T, stub *corestub.Server, args ...string) (string, error) {
+	t.Helper()
+	dir := t.TempDir()
+	ini := fmt.Sprintf(`[DEFAULT]
+current_environment = test
+
+[test]
+dhcore_endpoint = %s
+dhcore_api_version = v1
+dhcore_api_level = 10
+dhcore_access_token = t
+updated_environment = %s
+`, stub.URL, time.Now().UTC().Format(time.RFC3339))
+	path := filepath.Join(dir, "config.ini")
+	if err := os.WriteFile(path, []byte(ini), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DH_CONFIG", path)
+	t.Setenv("PROJECT_NAME", "")
+
+	var out bytes.Buffer
+	root := pkg.Root()
+	resetFlags(root)
+	root.SetArgs(args)
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetIn(strings.NewReader(""))
+	err := root.ExecuteContext(context.Background())
+	return out.String(), err
+}
+
+func TestCommandLine(t *testing.T) {
+	stub := corestub.New(t)
+
+	if out, err := dhcli(t, stub, "create", "artifact", "-p", "p1", "-n", "a1", "--labels", "x,y", "--path", "s3://b/a1.csv"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	var sent map[string]any
+	_ = json.Unmarshal([]byte(stub.Last("POST").Body), &sent)
+	if sent["name"] != "a1" || sent["spec"].(map[string]any)["path"] != "s3://b/a1.csv" {
+		t.Errorf("create sent %v", sent)
+	}
+
+	out, err := dhcli(t, stub, "get", "artifacts", "-p", "p1", "-n", "a1", "-o", "json")
+	if err != nil || !strings.Contains(out, `"id": "id1"`) {
+		t.Errorf("get: %v\n%s", err, out)
+	}
+
+	stub.Seed("/-/p1/runs", map[string]any{"name": "r", "kind": "python+job:run", "status": map[string]any{"state": "RUNNING"}})
+	out, err = dhcli(t, stub, "stop", "id2", "-p", "p1")
+	if err != nil || !strings.Contains(out, "stopped, state STOPPED") {
+		t.Errorf("stop: %v\n%s", err, out)
+	}
+
+	out, err = dhcli(t, stub, "get", "artifact", "-p", "p1", "id1")
+	if err != nil || !strings.Contains(out, "Name") {
+		t.Errorf("get by id after get by name: %v\n%s", err, out)
+	}
+	if _, err := dhcli(t, stub, "get", "artifact", "-p", "p1", "-o", "xml", "id1"); err == nil || !strings.Contains(err.Error(), "unknown output format") {
+		t.Errorf("bad format: %v", err)
+	}
+	if _, err := dhcli(t, stub, "run", "function", "-p", "p1", "-n", "f"); err == nil || !strings.Contains(err.Error(), "task") {
+		t.Errorf("run without --task: %v", err)
+	}
+
+	stub.Seed("/-/p1/functions", map[string]any{"name": "f", "kind": "python"})
+	out, err = dhcli(t, stub, "run", "python+job", "-p", "p1", "-n", "f")
+	if err != nil {
+		t.Fatalf("run <task>: %v\n%s", err, out)
+	}
+	post := stub.Last("POST")
+	if post.Path != "/-/p1/runs" || !strings.Contains(post.Body, `"task":"python+job"`) || !strings.Contains(post.Body, `"function":"python://p1/f:`) {
+		t.Errorf("run <task> sent %s %s", post.Path, post.Body)
+	}
+
+	stub.Seed("/-/p1/runs", map[string]any{"name": "s", "kind": "python+serve:run",
+		"spec":   map[string]any{"task": "python+serve://p1/f", "function": "python://p1/f:id3"},
+		"status": map[string]any{"state": "RUNNING", "service": map[string]any{"url": "f.svc:8080"}}})
+	out, err = dhcli(t, stub, "services", "-p", "p1")
+	if err != nil || !strings.Contains(out, "f.svc:8080") || strings.Contains(out, "python+job:run") {
+		t.Errorf("services: %v\n%s", err, out)
+	}
+
+	if _, err := dhcli(t, stub, "proxy", "-p", "p1", "-f", "f", "-n", "s"); err == nil || !strings.Contains(err.Error(), "function") {
+		t.Errorf("proxy -f is --function: %v", err)
+	}
+}
+
+// resetFlags sets every flag back to its default: cobra keeps the values of an earlier run.
+func resetFlags(c *cobra.Command) {
+	reset := func(f *pflag.Flag) {
+		if sv, ok := f.Value.(pflag.SliceValue); ok {
+			_ = sv.Replace(nil)
+		} else {
+			_ = f.Value.Set(f.DefValue)
+		}
+		f.Changed = false
+	}
+	c.Flags().VisitAll(reset)
+	c.PersistentFlags().VisitAll(reset)
+	for _, sub := range c.Commands() {
+		resetFlags(sub)
+	}
+}

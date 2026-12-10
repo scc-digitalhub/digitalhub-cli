@@ -1,0 +1,131 @@
+// SPDX-FileCopyrightText: © 2026 DSLab - Fondazione Bruno Kessler
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// Package run is what `dhcli run <entity>` does: create a run of a function or a workflow, or
+// perform the run action of an entity with a lifecycle (a trigger).
+package run
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+
+	"dhcli/handlers/get"
+	"dhcli/input"
+	"dhcli/output"
+
+	"github.com/scc-digitalhub/digitalhub-cli-sdk/sdk/models"
+)
+
+// Action is the lifecycle action performed by Trigger.
+const Action = "run"
+
+// Options are the flags every run command takes.
+type Options struct {
+	Project string
+	// Name runs the latest version with that name, instead of an id.
+	Name string
+	// Task is the kind of task to run, e.g. python+job, or only its action (job), which is
+	// prefixed with the runtime of the function or workflow. Only for Execute.
+	Task string
+	// File is a run definition: its name, metadata and spec are used. Only for Execute.
+	File   string
+	Output string
+}
+
+// Creator creates runs: the run entity service.
+type Creator[R any] interface {
+	Create(ctx context.Context, dto R) (R, error)
+}
+
+// Execute creates a run of the function or workflow with id, or the latest version named o.Name,
+// for the task o.Task. field is the spec field that references the executable (function or
+// workflow). Core finds the task of that kind for the executable, or creates it.
+func Execute[E, R models.WithBase](ctx context.Context, w io.Writer, executables get.Getter[E], runs Creator[R], field, id string, o Options) error {
+	f, err := output.ParseFormat(o.Output)
+	if err != nil {
+		return err
+	}
+	if o.Task == "" {
+		return errors.New("a task is required: use -t, e.g. -t job")
+	}
+	e, err := get.Find(ctx, executables, id, o.Name)
+	if err != nil {
+		return err
+	}
+
+	def := map[string]any{}
+	if o.File != "" {
+		if def, err = input.ReadObject(o.File); err != nil {
+			return err
+		}
+	}
+	spec, _ := def["spec"].(map[string]any)
+	if spec == nil {
+		spec = map[string]any{}
+	}
+	task := TaskKind(e.GetKind(), o.Task)
+	spec["task"] = task
+	spec[field] = Reference(e)
+
+	body := map[string]any{"kind": task + ":run", "project": e.GetProject(), "spec": spec}
+	for _, k := range []string{"name", "metadata"} {
+		if v, ok := def[k]; ok {
+			body[k] = v
+		}
+	}
+	r, err := input.Convert[R](body)
+	if err != nil {
+		return err
+	}
+	created, err := runs.Create(ctx, r)
+	if err != nil {
+		return err
+	}
+	return output.Write(w, f, created, func(w io.Writer) error {
+		return output.Done(w, "run", created, "created for "+task+" of "+e.GetName())
+	})
+}
+
+// TaskKind returns the kind of task: task as is when it names a runtime (python+job), otherwise
+// the runtime of the executable followed by task.
+func TaskKind(runtime, task string) string {
+	if strings.Contains(task, "+") {
+		return task
+	}
+	return runtime + "+" + task
+}
+
+// Reference returns how a task references a function or workflow: kind://project/name:id.
+func Reference(e models.WithBase) string {
+	return fmt.Sprintf("%s://%s/%s:%s", e.GetKind(), e.GetProject(), e.GetName(), e.GetID())
+}
+
+// Performer performs lifecycle actions: a lifecycle manager.
+type Performer[D any] interface {
+	Perform(ctx context.Context, id, action string) (D, error)
+}
+
+// Trigger performs the run action on the entity with id, or the latest version named o.Name,
+// and prints it.
+func Trigger[D models.WithBase](ctx context.Context, w io.Writer, svc get.Getter[D], lc Performer[D], what, id string, o Options) error {
+	f, err := output.ParseFormat(o.Output)
+	if err != nil {
+		return err
+	}
+	if o.Name != "" || id == "" {
+		d, err := get.Find(ctx, svc, id, o.Name)
+		if err != nil {
+			return err
+		}
+		id = d.GetID()
+	}
+	d, err := lc.Perform(ctx, id, Action)
+	if err != nil {
+		return err
+	}
+	return output.Write(w, f, d, func(w io.Writer) error { return output.Done(w, what, d, "started") })
+}

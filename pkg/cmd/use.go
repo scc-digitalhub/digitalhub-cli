@@ -1,25 +1,21 @@
-// SPDX-FileCopyrightText: © 2025 DSLab - Fondazione Bruno Kessler
+// SPDX-FileCopyrightText: © 2026 DSLab - Fondazione Bruno Kessler
 //
 // SPDX-License-Identifier: Apache-2.0
 
 package cmd
 
 import (
-	"dhcli/handlers/environment"
+	"dhcli/handlers/use"
 	"dhcli/pkg"
 
 	"github.com/spf13/cobra"
 )
 
-var useCmd = &cobra.Command{
-	Use:   "use <environment>",
-	Short: "Sets the default environment",
-	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		environment.UseHandler(args[0])
-	},
-}
-
 func init() {
-	pkg.RegisterCommand(useCmd)
+	pkg.RegisterCommand(&cobra.Command{
+		Use:   "use <environment>",
+		Short: "Make an environment the default",
+		Args:  cobra.ExactArgs(1),
+		RunE:  func(cmd *cobra.Command, args []string) error { return use.Run(cmd.OutOrStdout(), args[0]) },
+	})
 }

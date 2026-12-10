@@ -1,40 +1,28 @@
-// SPDX-FileCopyrightText: © 2025 DSLab - Fondazione Bruno Kessler
+// SPDX-FileCopyrightText: © 2026 DSLab - Fondazione Bruno Kessler
 //
 // SPDX-License-Identifier: Apache-2.0
 
 package cmd
 
 import (
-	"log"
-
-	"dhcli/handlers/config"
+	"dhcli/handlers/credentials"
+	"dhcli/output"
 	"dhcli/pkg"
-	"dhcli/pkg/flags"
 
 	"github.com/spf13/cobra"
 )
 
-var credentialsCmd = func() *cobra.Command {
-	outFlag := flags.NewStringFlag("out", "o", "output format (short, json, yaml)", "")
-	providerFlag := flags.NewStringFlag("provider", "p", "filter credentials by provider (e.g. dhcore, trino, s3)", "")
-
+func init() {
+	var o credentials.Options
 	cmd := &cobra.Command{
 		Use:   "credentials",
-		Short: "Print current environment credentials (secret values)",
-		Run: func(cmd *cobra.Command, args []string) {
-			err := config.CredentialsHandler(*outFlag.Value, *providerFlag.Value)
-			if err != nil {
-				log.Fatalf("Credentials failed: %v", err)
-			}
+		Short: "Print the credentials of the environment, renewed when needed",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return credentials.Run(cmd.OutOrStdout(), o)
 		},
 	}
-
-	flags.AddFlag(cmd, &outFlag)
-	flags.AddFlag(cmd, &providerFlag)
-
-	return cmd
-}()
-
-func init() {
-	pkg.RegisterCommand(credentialsCmd)
+	cmd.Flags().StringVarP(&o.Output, "out", "o", "", output.FormatUsage)
+	cmd.Flags().StringVarP(&o.Provider, "provider", "p", "", "only the entries of a provider, e.g. dhcore, s3, trino")
+	pkg.RegisterCommand(cmd)
 }
