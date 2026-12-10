@@ -5,57 +5,17 @@
 package cmd
 
 import (
-	"errors"
-	"log"
-
-	"dhcli/handlers/adapter"
 	"dhcli/pkg"
-	"dhcli/pkg/flags"
-
-	"dhcli/handlers/utils"
 
 	"github.com/spf13/cobra"
 )
 
+// getCmd is the parent of the per-entity get subcommands.
 var getCmd = func() *cobra.Command {
-	// Local flag declarations
-	outFlag := flags.NewStringFlag("out", "o", "output format (short, json, yaml)", "")
-	projectFlag := flags.NewStringFlag("project", "p", "Mandatory for resources other than projects", "")
-	nameFlag := flags.NewStringFlag("name", "n", "Alternative to id, will retrieve latest version", "")
+	cmd := newVerbCmd("get <entity> [<id>]", "Retrieve a resource")
 
-	cmd := &cobra.Command{
-		Use:   "get <resource> [<id>]",
-		Short: "Retrieve a resource",
-		Args: func(cmd *cobra.Command, args []string) error {
-			if len(args) < 1 || len(args) > 2 {
-				return errors.New("requires 1 or 2 arguments: <resource> [<id>]")
-			}
-			return nil
-		},
-		Run: func(cmd *cobra.Command, args []string) {
-			id := ""
-			if len(args) > 1 {
-				id = args[1]
-			}
-
-			project := utils.ResolveProject(*projectFlag.Value)
-			err := adapter.GetHandler(
-				pkg.Environment,
-				*outFlag.Value,
-				project,
-				*nameFlag.Value,
-				args[0],
-				id,
-			)
-			if err != nil {
-				log.Fatalf("Get failed: %v", err)
-			}
-		},
-	}
-
-	flags.AddFlag(cmd, &outFlag)
-	flags.AddFlag(cmd, &projectFlag)
-	flags.AddFlag(cmd, &nameFlag)
+	cmd.PersistentFlags().StringP("out", "o", "", "output format (short, json, yaml)")
+	cmd.PersistentFlags().StringP("name", "n", "", "alternative to id, will retrieve the latest version")
 
 	return cmd
 }()
