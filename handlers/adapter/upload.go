@@ -19,7 +19,7 @@ import (
 	"github.com/spf13/viper"
 )
 
-func UploadHandler(env string, input string, project string, resource string, id string, name string, verbose bool) error {
+func UploadHandler(env string, input string, project string, resource string, id string, name string, verbose bool, add bool, overwrite bool) error {
 
 	utils.CheckUpdateEnvironment()
 	utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax)
@@ -65,15 +65,24 @@ func UploadHandler(env string, input string, project string, resource string, id
 	}
 
 	_, err = svc.Upload(context.Background(), endpoint, transfer.UploadRequest{
-		Project:  project,
-		Resource: resource,
-		ID:       id,
-		Name:     name,
-		Input:    input,
-		Verbose:  verbose,
-		Bucket:   bucket,
+		Project:   project,
+		Resource:  resource,
+		ID:        id,
+		Name:      name,
+		Input:     input,
+		Verbose:   verbose,
+		Bucket:    bucket,
+		Add:       add,
+		Overwrite: overwrite,
 	})
-	if err != nil {
+	switch {
+	case errors.Is(err, transfer.ErrAddRequired):
+		return fmt.Errorf("%w: use --add to add files to its folder", err)
+	case errors.Is(err, transfer.ErrFilesExist):
+		return fmt.Errorf("%w; use --overwrite to replace them", err)
+	case errors.Is(err, transfer.ErrAddNotSupported):
+		return fmt.Errorf("%w: upgrade Core to add files to READY entities", err)
+	case err != nil:
 		return err
 	}
 

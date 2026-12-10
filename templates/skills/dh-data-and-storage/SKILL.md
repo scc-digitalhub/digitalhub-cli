@@ -44,6 +44,11 @@ Verify the uploaded entity and retrieve its `<uuid>` and `store://` key (`store:
 dhcli get dataitems -p <project> -n <dataitem-name> -o json
 ```
 
+To add files to an existing entity (also `READY`), pass its `<uuid>` and `--add`. Its `spec.path` must be a folder (ending with `/`); files already there are kept, and the upload fails if any file to upload already exists unless you pass `--overwrite`:
+```bash
+dhcli upload artifact <uuid> -p <project> -f ./more-files --add
+```
+
 ### Scenario B: Upload a Local File into a Typed Kind (`table`, `sklearn`, `mlflow`, `huggingface`)
 When you need a specific sub-kind such as `kind: table` (for Dataitems) or `kind: sklearn` / `mlflow` / `huggingface` (for Models):
 1. Create the typed metadata manifest first via `dhcli create`:
