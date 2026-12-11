@@ -20,10 +20,25 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+	"github.com/spf13/viper"
 )
 
 // dhcli runs the command line args against stub, as the binary does, and returns its output.
 func dhcli(t *testing.T, stub *corestub.Server, args ...string) (string, error) {
+	t.Helper()
+	out, _, err := dhcliWith(t, stub, setup{}, args...)
+	return out, err
+}
+
+// setup is what a run of dhcliWith adds to the default one.
+type setup struct {
+	ini   string // lines appended to the environment's section
+	stdin string
+}
+
+// dhcliWith runs the command line args against stub, with the ini file and standard input of
+// with, and returns its output and the path of the ini file.
+func dhcliWith(t *testing.T, stub *corestub.Server, with setup, args ...string) (string, string, error) {
 	t.Helper()
 	dir := t.TempDir()
 	ini := fmt.Sprintf(`[DEFAULT]
@@ -35,13 +50,15 @@ dhcore_api_version = v1
 dhcore_api_level = 10
 dhcore_access_token = t
 updated_environment = %s
-`, stub.URL, time.Now().UTC().Format(time.RFC3339))
+%s`, stub.URL, time.Now().UTC().Format(time.RFC3339), with.ini)
 	path := filepath.Join(dir, "config.ini")
 	if err := os.WriteFile(path, []byte(ini), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("DH_CONFIG", path)
 	t.Setenv("PROJECT_NAME", "")
+	// Viper is global: values set by an earlier run (tokens of a login) would leak into this one.
+	viper.Reset()
 
 	var out bytes.Buffer
 	root := pkg.Root()
@@ -49,9 +66,9 @@ updated_environment = %s
 	root.SetArgs(args)
 	root.SetOut(&out)
 	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
+	root.SetIn(strings.NewReader(with.stdin))
 	err := root.ExecuteContext(context.Background())
-	return out.String(), err
+	return out.String(), path, err
 }
 
 func TestCommandLine(t *testing.T) {

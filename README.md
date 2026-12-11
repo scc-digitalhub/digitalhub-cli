@@ -113,7 +113,7 @@ serve run of a function (`-f, --function`); the run picked is printed.
 | Command | Description |
 | --- | --- |
 | `register <endpoint>` | Register a Core endpoint as an environment, named with `--env`. `-f, --force` replaces an environment registered with another endpoint; `--overwrite` wipes its configuration and credentials first. |
-| `login` | Log in to the environment in the browser (OAuth2 with PKCE), or with a personal access token: `--pat`, `DHCORE_PERSONAL_ACCESS_TOKEN` or `DHCORE_PAT`. |
+| `login` | Log in to the environment in the browser (OAuth2 with PKCE); with a personal access token: `--pat`, `DHCORE_PERSONAL_ACCESS_TOKEN` or `DHCORE_PAT`; or with the username and password of a basic user (OAuth2 password grant): `-u, --username` or `DHCORE_USER` with `DHCORE_PASSWORD`. With `--username` the password comes from standard input with `--password-stdin`, else from `DHCORE_PASSWORD`, else from a prompt; it is never stored. Every login stores an access token, a refresh token and the environment's credentials. |
 | `refresh` | Renew the access token of the environment. |
 | `use <environment>` | Make a registered environment the default. |
 | `remove <environment>` | Remove a registered environment. |

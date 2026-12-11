@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package login is `dhcli login`: authenticate with the environment, in the browser (OAuth2
-// authorization code with PKCE) or with a personal access token.
+// authorization code with PKCE), with a personal access token, or with a username and password.
 package login
 
 import (
@@ -20,7 +20,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
+	"slices"
 	"strings"
 	"sync"
 	"text/template"
@@ -43,10 +43,19 @@ type OAuthResult struct {
 
 var logger = utils.GetGlobalLogger()
 
+// openBrowser opens the authorization URL. Tests replace it.
+var openBrowser = utils.OpenBrowser
+
+// loginTimeout bounds the wait for the browser to come back to the CLI.
+var loginTimeout = 180 * time.Second
+
 // ==========================
-// PUBLIC ENTRY POINT
+// BROWSER FLOW
 // ==========================
-func Run() error {
+
+// Run logs in in the browser: OAuth2 authorization code with PKCE. It prints the authorization URL
+// to out and waits for Enter on in before opening the browser.
+func Run(in io.Reader, out io.Writer) error {
 	utils.CheckUpdateEnvironment()
 	utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax)
 
@@ -54,9 +63,8 @@ func Run() error {
 	state := randomString(32)
 
 	ctx := context.Background()
-	timeout := 180 * time.Second
 
-	redirectURI, resultCh, stop, err := startAuthCodeServer(ctx, verifier, state, timeout)
+	redirectURI, resultCh, stop, err := startAuthCodeServer(ctx, verifier, state, loginTimeout)
 	if err != nil {
 		return fmt.Errorf("impossibile avviare il server locale: %w", err)
 	}
@@ -67,34 +75,30 @@ func Run() error {
 		return err
 	}
 
-	fmt.Println("────────────────────────────────────────────────────────────")
-	fmt.Println("  The following URL will be opened in your browser:        ")
-	fmt.Println("────────────────────────────────────────────────────────────")
-	fmt.Println(authURL)
-	fmt.Println("────────────────────────────────────────────────────────────")
-	fmt.Print("Press Enter to continue... ")
+	fmt.Fprintln(out, "────────────────────────────────────────────────────────────")
+	fmt.Fprintln(out, "  The following URL will be opened in your browser:        ")
+	fmt.Fprintln(out, "────────────────────────────────────────────────────────────")
+	fmt.Fprintln(out, authURL)
+	fmt.Fprintln(out, "────────────────────────────────────────────────────────────")
+	fmt.Fprint(out, "Press Enter to continue... ")
 
-	_, _ = bufio.NewReader(os.Stdin).ReadBytes('\n')
+	_, _ = bufio.NewReader(in).ReadBytes('\n')
 
-	if err := utils.OpenBrowser(authURL); err != nil {
+	if err := openBrowser(authURL); err != nil {
 		logger.Error(fmt.Sprintf("browser open error: %v", err))
 	}
 
-	// Wait for result (no select loop hacks)
-	res := <-resultCh
+	// The channel is closed without a result when the wait times out.
+	res, ok := <-resultCh
+	if !ok {
+		return fmt.Errorf("login timed out after %s: the browser did not come back", loginTimeout)
+	}
 	if res.Err != nil {
 		return res.Err
 	}
 
-	// Process token response: prefix standard tokens, pass through dynamic credentials.
-	credKeys, err := utils.ApplyTokenResponse(res.TokenJSON)
-	if err != nil {
-		logger.Error(fmt.Sprintf("token parse error: %v", err))
-	} else {
-		credKeys = append(credKeys, keys.CredentialsList)
-		if err := utils.PersistCurrentEnv(credKeys); err != nil {
-			logger.Error(fmt.Sprintf("persist error: %v", err))
-		}
+	if err := storeTokens(res.TokenJSON); err != nil {
+		return err
 	}
 
 	logger.Success("Login successful")
@@ -105,66 +109,116 @@ func Run() error {
 // PAT (NON-INTERACTIVE) FLOW
 // ==========================
 
-// PatLoginHandler performs an OAuth2 token exchange (RFC 8693) using a Personal
+// RunPAT performs an OAuth2 token exchange (RFC 8693) using a Personal
 // Access Token as the subject token. This is suitable for non-interactive
 // environments such as CI jobs or containers.
 func RunPAT(pat string) error {
 	utils.CheckUpdateEnvironment()
 	utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax)
 
-	tokenURL := viper.GetString(keys.OAuth2TokenEndpoint)
-	if tokenURL == "" {
-		return fmt.Errorf("oauth2_token_endpoint not configured")
-	}
-	clientID := viper.GetString(keys.DhCoreClientId)
-	if clientID == "" {
-		return fmt.Errorf("dhcore_client_id not configured")
+	scopes := discoveredScopes()
+	if len(scopes) == 0 {
+		scopes = []string{"openid", "profile"}
 	}
 
-	scopesSupported := viper.GetString(keys.OAuth2ScopesSupported)
-
-	var scopes []string
-	if scopesSupported != "" {
-		split := strings.FieldsFunc(scopesSupported, func(r rune) bool {
-			return r == ',' || r == ' ' || r == '\n' || r == '\t'
-		})
-
-		for _, s := range split {
-			if s != "" {
-				scopes = append(scopes, s)
-			}
-		}
-	} else {
-		scopes = append(scopes, "openid", "profile")
-	}
-
-	scope := strings.Join(scopes, " ")
-
-	v := url.Values{
+	body, err := requestToken(url.Values{
 		"grant_type":           {"urn:ietf:params:oauth:grant-type:token-exchange"},
-		"client_id":            {clientID},
 		"subject_token":        {pat},
 		"subject_token_type":   {"urn:ietf:params:oauth:token-type:pat"},
 		"requested_token_type": {"urn:ietf:params:oauth:token-type:access_token"},
-		"scope":                {scope},
+		"scope":                {strings.Join(scopes, " ")},
+	})
+	if err != nil {
+		return fmt.Errorf("token exchange: %w", err)
 	}
+	if err := storeTokens(body); err != nil {
+		return err
+	}
+
+	logger.Success("Login successful (PAT token exchange)")
+	return nil
+}
+
+// ==========================
+// PASSWORD (NON-INTERACTIVE) FLOW
+// ==========================
+
+// passwordGrant is the OAuth2 resource owner password grant type.
+const passwordGrant = "password"
+
+// RunPassword logs in with the username and password of a basic user of the environment, with
+// the OAuth2 password grant. It always asks for a refresh token and the credentials, as the other
+// logins get them. The password is sent once and never stored.
+func RunPassword(username, password string) error {
+	utils.CheckUpdateEnvironment()
+	utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax)
+
+	// An environment that lists its grants and not this one has basic users disabled. One that
+	// lists none was registered before the list was kept: let the token endpoint answer.
+	if grants := splitList(viper.GetString(keys.OAuth2GrantTypesSupported)); len(grants) > 0 && !slices.Contains(grants, passwordGrant) {
+		return fmt.Errorf("password login is not enabled on this environment")
+	}
+
+	scopes := withScopes(discoveredScopes(), "openid", "credentials", "offline_access")
+	body, err := requestToken(url.Values{
+		"grant_type": {passwordGrant},
+		"username":   {username},
+		"password":   {password},
+		"scope":      {strings.Join(scopes, " ")},
+	})
+	if err != nil {
+		return fmt.Errorf("password login: %w", err)
+	}
+	if err := storeTokens(body); err != nil {
+		return err
+	}
+
+	var res utils.Oauth2TokenResponse
+	if json.Unmarshal(body, &res) == nil && res.RefreshToken == "" {
+		logger.Warn("No refresh token issued: log in again when the access token expires")
+	}
+
+	logger.Success("Login successful (password)")
+	return nil
+}
+
+// ==========================
+// TOKEN ENDPOINT
+// ==========================
+
+// requestToken posts form, with the environment's client id, to its token endpoint and returns
+// the response body.
+func requestToken(form url.Values) ([]byte, error) {
+	tokenURL := viper.GetString(keys.OAuth2TokenEndpoint)
+	if tokenURL == "" {
+		return nil, fmt.Errorf("oauth2_token_endpoint not configured")
+	}
+	clientID := viper.GetString(keys.DhCoreClientId)
+	if clientID == "" {
+		return nil, fmt.Errorf("dhcore_client_id not configured")
+	}
+	form.Set("client_id", clientID)
 
 	client := utils.GetDebugHTTPClient()
 	if client == nil {
 		client = &http.Client{Timeout: 15 * time.Second}
 	}
 
-	resp, err := client.PostForm(tokenURL, v)
+	resp, err := client.PostForm(tokenURL, form)
 	if err != nil {
-		return fmt.Errorf("token exchange request failed: %w", err)
+		return nil, fmt.Errorf("token request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("token exchange error: %s - %s", resp.Status, string(body))
+		return nil, fmt.Errorf("token endpoint answered %s: %s", resp.Status, strings.TrimSpace(string(body)))
 	}
+	return body, nil
+}
 
+// storeTokens keeps the tokens and credentials of a token response, in Viper and in the ini file.
+func storeTokens(body []byte) error {
 	credKeys, err := utils.ApplyTokenResponse(body)
 	if err != nil {
 		return fmt.Errorf("failed to apply token response: %w", err)
@@ -173,9 +227,30 @@ func RunPAT(pat string) error {
 	if err := utils.PersistCurrentEnv(credKeys); err != nil {
 		logger.Error(fmt.Sprintf("persist error: %v", err))
 	}
-
-	logger.Success("Login successful (PAT token exchange)")
 	return nil
+}
+
+// discoveredScopes returns the scopes the environment supports, as discovered.
+func discoveredScopes() []string {
+	return splitList(viper.GetString(keys.OAuth2ScopesSupported))
+}
+
+// withScopes returns scopes with every scope of required it lacks appended.
+func withScopes(scopes []string, required ...string) []string {
+	out := slices.Clone(scopes)
+	for _, r := range required {
+		if !slices.Contains(out, r) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// splitList splits a list of values separated by commas or white space.
+func splitList(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool {
+		return r == ',' || r == ' ' || r == '\n' || r == '\t'
+	})
 }
 
 // ==========================
@@ -271,6 +346,7 @@ func startAuthCodeServer(
 	// -------------------------
 	// CALLBACK HANDLER
 	// -------------------------
+	// The handler stops the server in a goroutine: Shutdown waits for the handler to return.
 	mux.HandleFunc("/callback", func(w http.ResponseWriter, r *http.Request) {
 
 		// avoid late execution after timeout
@@ -286,7 +362,7 @@ func startAuthCodeServer(
 			case out <- OAuthResult{Err: fmt.Errorf("state mismatch")}:
 			default:
 			}
-			stop()
+			go stop()
 			return
 		}
 
@@ -296,21 +372,14 @@ func startAuthCodeServer(
 			return
 		}
 
-		token := exchangeAuthCode(
-			viper.GetString(keys.OAuth2TokenEndpoint),
-			viper.GetString(keys.DhCoreClientId),
-			verifier,
-			redirectURI,
-			code,
-		)
-
-		if token == nil {
+		token, err := exchangeAuthCode(verifier, redirectURI, code)
+		if err != nil {
 			http.Error(w, "token exchange failed", http.StatusInternalServerError)
 			select {
-			case out <- OAuthResult{Err: fmt.Errorf("token exchange failed")}:
+			case out <- OAuthResult{Err: fmt.Errorf("token exchange failed: %w", err)}:
 			default:
 			}
-			stop()
+			go stop()
 			return
 		}
 
@@ -342,7 +411,7 @@ func startAuthCodeServer(
 		default:
 		}
 
-		stop()
+		go stop()
 	})
 
 	// -------------------------
@@ -369,58 +438,20 @@ func startAuthCodeServer(
 // ==========================
 // TOKEN EXCHANGE
 // ==========================
-func exchangeAuthCode(tokenURL, clientID, verifier, redirectURI, code string) []byte {
-	v := url.Values{
+func exchangeAuthCode(verifier, redirectURI, code string) ([]byte, error) {
+	return requestToken(url.Values{
 		"grant_type":    {"authorization_code"},
-		"client_id":     {clientID},
 		"code_verifier": {verifier},
 		"code":          {code},
 		"redirect_uri":  {redirectURI},
-	}
-
-	// Use debug HTTP client if available, otherwise use default
-	client := utils.GetDebugHTTPClient()
-	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
-	}
-
-	resp, err := client.PostForm(tokenURL, v)
-	if err != nil {
-		log.Printf("token request error: %v", err)
-		return nil
-	}
-	defer resp.Body.Close()
-
-	body, _ := io.ReadAll(resp.Body)
-
-	if resp.StatusCode != http.StatusOK {
-		log.Printf("token error: %s - %s", resp.Status, string(body))
-		return nil
-	}
-
-	return body
+	})
 }
 
 // ==========================
 // AUTH URL BUILDER
 // ==========================
 func buildAuthURL(chal, state, redirectURI string) (string, error) {
-	raw := viper.GetString(keys.OAuth2ScopesSupported)
-
-	var scopes []string
-	if raw != "" {
-		split := strings.FieldsFunc(raw, func(r rune) bool {
-			return r == ',' || r == ' ' || r == '\n' || r == '\t'
-		})
-
-		for _, s := range split {
-			if s != "" {
-				scopes = append(scopes, s)
-			}
-		}
-	}
-
-	scope := strings.Join(scopes, " ")
+	scope := strings.Join(discoveredScopes(), " ")
 
 	v := url.Values{
 		"response_type":         {"code"},

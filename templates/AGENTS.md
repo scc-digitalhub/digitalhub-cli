@@ -90,7 +90,7 @@ When executing a multi-step platform task, load and follow the corresponding pro
 | Document | Scope |
 | :--- | :--- |
 | [`cli/index.md`](<%DOCS%>/knowledge/cli/index.md) | Complete `dhcli` command cheatsheet, global flags, and resource identifiers. |
-| [`cli/auth-and-env.md`](<%DOCS%>/knowledge/cli/auth-and-env.md) | `.dhcore.ini` resolution, `register`, `login --pat`, `refresh`, `use`, `list-env`, `config`, `credentials`, `init`. |
+| [`cli/auth-and-env.md`](<%DOCS%>/knowledge/cli/auth-and-env.md) | `.dhcore.ini` resolution, `register`, `login --pat`, `login -u`, `refresh`, `use`, `list-env`, `config`, `credentials`, `init`. |
 | [`cli/crud-and-yaml-anatomy.md`](<%DOCS%>/knowledge/cli/crud-and-yaml-anatomy.md) | Universal YAML manifest envelope and `create`, `get`, `list`, `update`, `delete`. |
 | [`cli/execution-and-runs.md`](<%DOCS%>/knowledge/cli/execution-and-runs.md) | `dhcli run`, `run.yaml` structure, polling `status.state`, `dhcli log`, `dhcli metrics`, `dhcli stop`. |
 | [`cli/storage-and-services.md`](<%DOCS%>/knowledge/cli/storage-and-services.md) | S3 `upload`/`download` and service networking (`services`, `port-forward`, `proxy`). |

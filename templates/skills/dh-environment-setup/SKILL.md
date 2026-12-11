@@ -72,6 +72,12 @@ dhcli list projects
     dhcli login --pat "<personal-access-token>"
     # Or export DHCORE_PERSONAL_ACCESS_TOKEN="<pat>" and run: dhcli login
     ```
+  - **Headless / Agent / CI environments (username and password of a basic user)**:
+    ```bash
+    printf '%s' "$DHCORE_PASSWORD" | dhcli login -u "<username>" --password-stdin
+    # Or export DHCORE_USER and DHCORE_PASSWORD and run: dhcli login
+    ```
+    Never pass the password as a command-line argument.
   - **Interactive desktop environments (OAuth2 PKCE browser flow)**:
     ```bash
     dhcli login

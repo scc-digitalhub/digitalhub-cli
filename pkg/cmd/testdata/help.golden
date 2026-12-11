@@ -602,7 +602,9 @@ Print the log of a run
 ## dhcli login
 dhcli login [flags]
 Log in to the environment
-      --pat string   personal access token, to log in without a browser
+      --password-stdin[=true|false]   read the password from standard input
+      --pat string                    personal access token, to log in without a browser
+  -u, --username string               username, to log in without a browser with a password
 
 ## dhcli metrics
 dhcli metrics [entity] [flags]
