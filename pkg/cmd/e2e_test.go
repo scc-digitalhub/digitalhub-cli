@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -125,6 +126,35 @@ func TestCommandLine(t *testing.T) {
 
 	if _, err := dhcli(t, stub, "proxy", "-p", "p1", "-f", "f", "-n", "s"); err == nil || !strings.Contains(err.Error(), "function") {
 		t.Errorf("proxy -f is --function: %v", err)
+	}
+}
+
+// TestDeleteWaits checks the delete flags: waiting is the default, --wait=false returns while
+// Core is still deleting, --timeout gives up.
+func TestDeleteWaits(t *testing.T) {
+	stub := corestub.New(t)
+	stub.Seed("/-/p1/artifacts", map[string]any{"name": "a1", "kind": "artifact"})
+	out, err := dhcli(t, stub, "delete", "artifact", "id1", "-p", "p1", "-y")
+	if err != nil || out != "Deleted artifact id1.\n" {
+		t.Errorf("deleted at once: %v %q", err, out)
+	}
+
+	// an entity Core keeps DELETING
+	stub.Handle("DELETE", "/-/p1/artifacts/id9", func(w http.ResponseWriter, r *http.Request) {})
+	stub.Handle("GET", "/-/p1/artifacts/id9", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"id9","name":"a9","kind":"artifact","status":{"state":"DELETING"}}`))
+	})
+	out, err = dhcli(t, stub, "delete", "artifact", "id9", "-p", "p1", "-y", "--wait=false")
+	if err != nil || !strings.Contains(out, "Deletion of artifact id9 started, state DELETING") {
+		t.Errorf("--wait=false: %v %q", err, out)
+	}
+	out, err = dhcli(t, stub, "delete", "artifact", "id9", "-p", "p1", "-y", "--timeout", "50ms")
+	if err == nil || !strings.Contains(err.Error(), "not completed after 50ms") || !strings.Contains(out, "Waiting for Core to delete artifact id9") {
+		t.Errorf("--timeout: %v %q", err, out)
+	}
+	if _, err := dhcli(t, stub, "delete", "artifact", "id9", "-p", "p1", "-y", "--wait=false", "--timeout", "1s"); err == nil {
+		t.Error("--timeout with --wait=false must fail")
 	}
 }
 

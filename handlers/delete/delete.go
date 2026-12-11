@@ -7,8 +7,8 @@
 //
 // Core deletes in the background: an entity with a lifecycle moves to DELETING, its finalizers
 // remove what it owns (children, files, logs, metrics), then it is removed, or it moves to ERROR
-// when that fails. Like kubectl, the command can wait for the outcome (--wait, --timeout), but
-// by default it does not: it reports whether the deletion is done or still in progress.
+// when that fails. Like kubectl, the command waits for the outcome by default (--wait, limited by
+// --timeout); with --wait=false it returns once the deletion has started.
 package delete
 
 import (
@@ -16,8 +16,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"dhcli/input"
@@ -37,7 +40,8 @@ type Options struct {
 	Name string
 	// Yes skips the confirmation.
 	Yes bool
-	// Wait waits until Core has removed what was deleted, or failed to.
+	// Wait waits until Core has removed what was deleted, or failed to. The commands set it by
+	// default; without it Run returns once the deletion has started.
 	Wait bool
 	// Timeout limits Wait; 0 waits until interrupted.
 	Timeout time.Duration
@@ -69,7 +73,7 @@ func Run[D models.WithBase](ctx context.Context, r io.Reader, w io.Writer, svc S
 		return errors.New("--timeout can not be negative")
 	}
 	if o.Timeout > 0 && !o.Wait {
-		return errors.New("--timeout needs --wait")
+		return errors.New("--timeout applies only when waiting: remove --wait=false")
 	}
 
 	if !o.Yes {
@@ -89,6 +93,9 @@ func Run[D models.WithBase](ctx context.Context, r io.Reader, w io.Writer, svc S
 
 	left, err := remaining(ctx, svc, ids)
 	if err == nil && o.Wait && len(left) > 0 {
+		if _, err := fmt.Fprintf(w, "Waiting for Core to delete %s (Ctrl-C stops waiting, the deletion continues)...\n", t.name); err != nil {
+			return err
+		}
 		left, err = wait(ctx, svc, left, o)
 	}
 	if err != nil {
@@ -98,8 +105,8 @@ func Run[D models.WithBase](ctx context.Context, r io.Reader, w io.Writer, svc S
 		_, err := fmt.Fprintf(w, "Deleted %s.\n", t.name)
 		return err
 	}
-	// only without --wait: Core is still at it
-	_, err = fmt.Fprintf(w, "Deletion of %s started, state %s: Core completes it in the background (use --wait to wait for it).\n", t.name, states(left))
+	// only with --wait=false: Core is still at it
+	_, err = fmt.Fprintf(w, "Deletion of %s started, state %s: Core completes it in the background.\n", t.name, states(left))
 	return err
 }
 
@@ -166,13 +173,15 @@ func remaining[D models.WithBase](ctx context.Context, svc Service[D], ids []str
 	return left, nil
 }
 
-// wait checks the DTOs left every o.Interval until Core has removed them all, fails one, or
-// o.Timeout expires.
+// wait checks the DTOs left every o.Interval until Core has removed them all, fails one,
+// o.Timeout expires or the user interrupts it. Neither of the last two stops the deletion.
 func wait[D models.WithBase](ctx context.Context, svc Service[D], left []D, o Options) ([]D, error) {
 	interval := o.Interval
 	if interval <= 0 {
 		interval = DefaultInterval
 	}
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	parent := ctx
 	if o.Timeout > 0 {
 		var cancel context.CancelFunc
@@ -184,10 +193,7 @@ func wait[D models.WithBase](ctx context.Context, svc Service[D], left []D, o Op
 	for len(left) > 0 {
 		select {
 		case <-ctx.Done():
-			if parent.Err() == nil {
-				return nil, fmt.Errorf("deletion not completed after %s: %s still %s", o.Timeout, describe(left), states(left))
-			}
-			return nil, ctx.Err()
+			return nil, stopped(parent, left, o)
 		case <-ticker.C:
 		}
 		ids := make([]string, 0, len(left))
@@ -196,15 +202,24 @@ func wait[D models.WithBase](ctx context.Context, svc Service[D], left []D, o Op
 		}
 		next, err := remaining(ctx, svc, ids)
 		if err != nil {
-			if ctx.Err() != nil && parent.Err() == nil {
-				// the timeout expired during the check: reported by the next turn
-				continue
+			if ctx.Err() != nil {
+				// interrupted or timed out during the check
+				return nil, stopped(parent, left, o)
 			}
 			return nil, err
 		}
 		left = next
 	}
 	return nil, nil
+}
+
+// stopped is the error of a wait that ended before the deletion did: interrupted when parent
+// is done, timed out otherwise.
+func stopped[D models.WithBase](parent context.Context, left []D, o Options) error {
+	if err := parent.Err(); err != nil {
+		return fmt.Errorf("stopped waiting (%w): Core continues deleting %s, state %s", err, describe(left), states(left))
+	}
+	return fmt.Errorf("deletion not completed after %s: Core continues deleting %s, state %s", o.Timeout, describe(left), states(left))
 }
 
 // failed is the error of a DTO Core moved to ERROR while deleting it.

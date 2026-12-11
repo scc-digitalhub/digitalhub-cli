@@ -93,25 +93,33 @@ func TestDeletedAtOnce(t *testing.T) {
 	}
 }
 
-func TestBackgroundByDefault(t *testing.T) {
+func TestNoWait(t *testing.T) {
 	f := &fake{states: map[string][]string{"id1": {"DELETING", ""}}}
 	out, err := run(t, context.Background(), f, "id1", del.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "Deletion of artifact id1 started, state DELETING") || !strings.Contains(out, "--wait") {
+	if out != "Deletion of artifact id1 started, state DELETING: Core completes it in the background.\n" {
 		t.Errorf("output %q", out)
 	}
 	if f.gets != 1 {
-		t.Errorf("without --wait the state is read once, got %d reads", f.gets)
+		t.Errorf("without waiting the state is read once, got %d reads", f.gets)
 	}
 }
 
 func TestWaitUntilGone(t *testing.T) {
 	f := &fake{states: map[string][]string{"id1": {"DELETING", "DELETING", ""}}}
 	out, err := run(t, context.Background(), f, "id1", del.Options{Wait: true})
-	if err != nil || out != "Deleted artifact id1.\n" || f.gets != 3 {
+	want := "Waiting for Core to delete artifact id1 (Ctrl-C stops waiting, the deletion continues)...\nDeleted artifact id1.\n"
+	if err != nil || out != want || f.gets != 3 {
 		t.Errorf("%v %q, %d reads", err, out, f.gets)
+	}
+}
+
+func TestWaitSilentWhenGoneAtOnce(t *testing.T) {
+	out, err := run(t, context.Background(), &fake{}, "id1", del.Options{Wait: true})
+	if err != nil || out != "Deleted artifact id1.\n" {
+		t.Errorf("%v %q", err, out)
 	}
 }
 
@@ -136,7 +144,7 @@ func TestErrorWithoutWait(t *testing.T) {
 func TestWaitTimeout(t *testing.T) {
 	f := &fake{states: map[string][]string{"id1": {"DELETING"}}}
 	_, err := run(t, context.Background(), f, "id1", del.Options{Wait: true, Timeout: 30 * time.Millisecond, Interval: 5 * time.Millisecond})
-	if err == nil || !strings.Contains(err.Error(), "not completed after 30ms: a (id1) still DELETING") {
+	if err == nil || !strings.Contains(err.Error(), "not completed after 30ms: Core continues deleting a (id1), state DELETING") {
 		t.Errorf("error %v", err)
 	}
 }
@@ -145,14 +153,15 @@ func TestWaitInterrupted(t *testing.T) {
 	f := &fake{states: map[string][]string{"id1": {"DELETING"}}}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
-	if _, err := run(t, ctx, f, "id1", del.Options{Wait: true}); !errors.Is(err, context.DeadlineExceeded) {
+	_, err := run(t, ctx, f, "id1", del.Options{Wait: true})
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "stopped waiting") || !strings.Contains(err.Error(), "Core continues deleting a (id1)") {
 		t.Errorf("error %v", err)
 	}
 }
 
 func TestTimeoutNeedsWait(t *testing.T) {
 	f := &fake{}
-	if _, err := run(t, context.Background(), f, "id1", del.Options{Timeout: time.Minute}); err == nil || !strings.Contains(err.Error(), "--timeout needs --wait") {
+	if _, err := run(t, context.Background(), f, "id1", del.Options{Timeout: time.Minute}); err == nil || !strings.Contains(err.Error(), "--timeout applies only when waiting") {
 		t.Errorf("error %v", err)
 	}
 	if len(f.deleted) != 0 {
@@ -172,7 +181,7 @@ func TestWaitEveryVersion(t *testing.T) {
 
 	v.states["v2"] = []string{"DELETING", ""}
 	out, err = run(t, context.Background(), v, "", del.Options{Name: "a", Wait: true})
-	if err != nil || out != "Deleted every version of artifact a.\n" || len(v.deletedNames) != 2 {
+	if err != nil || !strings.HasSuffix(out, "...\nDeleted every version of artifact a.\n") || len(v.deletedNames) != 2 {
 		t.Errorf("with --wait: %v %q %v", err, out, v.deletedNames)
 	}
 }
