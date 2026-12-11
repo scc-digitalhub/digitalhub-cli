@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - '*'
+  # Manual run: pick the release's tag in "Use workflow from".
+  workflow_dispatch:
 permissions:
   contents: write
 
@@ -12,7 +14,34 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  # Every release job needs this one: a failing test publishes nothing.
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      -
+        # A manual run from a branch would push an image named after the branch.
+        name: Require a tag
+        if: github.ref_type != 'tag'
+        run: |
+          echo "::error::A release runs from a tag: run the workflow again choosing the tag in \"Use workflow from\", not the branch ${GITHUB_REF_NAME}."
+          exit 1
+      -
+        name: Checkout
+        uses: actions/checkout@v4
+      -
+        name: Set up Go
+        uses: actions/setup-go@v5
+      -
+        name: Vet
+        run: go vet ./...
+      -
+        name: Test
+        run: go test ./...
+
   goreleaser:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       -
@@ -107,6 +136,7 @@ jobs:
           git push origin main
 
   build-and-push-image:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
