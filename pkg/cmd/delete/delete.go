@@ -21,6 +21,12 @@ func Command() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delete <entity>",
 		Short: "Delete an entity",
+		Long: `Delete an entity.
+
+Core deletes in the background: the entity moves to DELETING while what it owns (children,
+files, logs, metrics) is removed, then it is gone, or it moves to ERROR when that fails.
+By default the command returns once the deletion has started; with --wait it waits for the
+outcome, failing when the entity ends in ERROR or --timeout expires.`,
 	}
 	for _, sub := range subcommands {
 		cmd.AddCommand(sub())
@@ -38,6 +44,8 @@ func bindFlags(cmd *cobra.Command, o *handler.Options, scoped, versioned bool) {
 		f.StringVarP(&o.Name, "name", "n", "", "delete every version with this name, instead of an id")
 	}
 	f.BoolVarP(&o.Yes, "yes", "y", false, "do not ask for confirmation")
+	f.BoolVar(&o.Wait, "wait", false, "wait until Core has removed the entity and what it owns, or failed to")
+	f.DurationVar(&o.Timeout, "timeout", 0, "with --wait, how long to wait before giving up (default: until interrupted)")
 }
 
 func arg(args []string) string {

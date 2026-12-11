@@ -169,84 +169,106 @@ Delete an entity
 dhcli delete artifact [id] [flags]
 Delete an artifact by id, or every version with a name
 aliases: artifacts
-  -n, --name string        delete every version with this name, instead of an id
-  -p, --project string     project (default $PROJECT_NAME)
-  -y, --yes[=true|false]   do not ask for confirmation
+  -n, --name string         delete every version with this name, instead of an id
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    with --wait, how long to wait before giving up (default: until interrupted)
+      --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to
+  -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete containerimage
 dhcli delete containerimage [id] [flags]
 Delete a container image by id, or every version with a name
 aliases: containerimages
-  -n, --name string        delete every version with this name, instead of an id
-  -p, --project string     project (default $PROJECT_NAME)
-  -y, --yes[=true|false]   do not ask for confirmation
+  -n, --name string         delete every version with this name, instead of an id
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    with --wait, how long to wait before giving up (default: until interrupted)
+      --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to
+  -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete dataitem
 dhcli delete dataitem [id] [flags]
 Delete a data item by id, or every version with a name
 aliases: dataitems
-  -n, --name string        delete every version with this name, instead of an id
-  -p, --project string     project (default $PROJECT_NAME)
-  -y, --yes[=true|false]   do not ask for confirmation
+  -n, --name string         delete every version with this name, instead of an id
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    with --wait, how long to wait before giving up (default: until interrupted)
+      --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to
+  -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete extension
 dhcli delete extension <id> [flags]
 Delete an extension by id
 aliases: extensions
-  -p, --project string     project (default $PROJECT_NAME)
-  -y, --yes[=true|false]   do not ask for confirmation
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    with --wait, how long to wait before giving up (default: until interrupted)
+      --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to
+  -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete function
 dhcli delete function [id] [flags]
 Delete a function by id, or every version with a name
 aliases: functions
-  -n, --name string        delete every version with this name, instead of an id
-  -p, --project string     project (default $PROJECT_NAME)
-  -y, --yes[=true|false]   do not ask for confirmation
+  -n, --name string         delete every version with this name, instead of an id
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    with --wait, how long to wait before giving up (default: until interrupted)
+      --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to
+  -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete model
 dhcli delete model [id] [flags]
 Delete a model by id, or every version with a name
 aliases: models
-  -n, --name string        delete every version with this name, instead of an id
-  -p, --project string     project (default $PROJECT_NAME)
-  -y, --yes[=true|false]   do not ask for confirmation
+  -n, --name string         delete every version with this name, instead of an id
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    with --wait, how long to wait before giving up (default: until interrupted)
+      --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to
+  -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete project
 dhcli delete project <name> [flags]
 Delete a project and everything in it
 aliases: projects
-  -y, --yes[=true|false]   do not ask for confirmation
+      --timeout duration    with --wait, how long to wait before giving up (default: until interrupted)
+      --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to
+  -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete run
 dhcli delete run <id> [flags]
 Delete a run by id
 aliases: runs
-  -p, --project string     project (default $PROJECT_NAME)
-  -y, --yes[=true|false]   do not ask for confirmation
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    with --wait, how long to wait before giving up (default: until interrupted)
+      --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to
+  -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete task
 dhcli delete task <id> [flags]
 Delete a task by id
 aliases: tasks
-  -p, --project string     project (default $PROJECT_NAME)
-  -y, --yes[=true|false]   do not ask for confirmation
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    with --wait, how long to wait before giving up (default: until interrupted)
+      --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to
+  -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete trigger
 dhcli delete trigger [id] [flags]
 Delete a trigger by id, or every version with a name
 aliases: triggers
-  -n, --name string        delete every version with this name, instead of an id
-  -p, --project string     project (default $PROJECT_NAME)
-  -y, --yes[=true|false]   do not ask for confirmation
+  -n, --name string         delete every version with this name, instead of an id
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    with --wait, how long to wait before giving up (default: until interrupted)
+      --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to
+  -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete workflow
 dhcli delete workflow [id] [flags]
 Delete a workflow by id, or every version with a name
 aliases: workflows
-  -n, --name string        delete every version with this name, instead of an id
-  -p, --project string     project (default $PROJECT_NAME)
-  -y, --yes[=true|false]   do not ask for confirmation
+  -n, --name string         delete every version with this name, instead of an id
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    with --wait, how long to wait before giving up (default: until interrupted)
+      --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to
+  -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli download
 dhcli download <entity> [flags]
