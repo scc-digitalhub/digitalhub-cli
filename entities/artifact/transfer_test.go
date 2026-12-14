@@ -138,6 +138,35 @@ func TestUploadFailureSetsError(t *testing.T) {
 	}
 }
 
+// TestUploadInterruptedSetsError checks that an interrupted upload stops and leaves the artifact
+// in ERROR, not UPLOADING: the final state is sent although the context is cancelled.
+func TestUploadInterruptedSetsError(t *testing.T) {
+	stub, _, env := corestub.EnvWithStore(t)
+	stub.Seed(base, map[string]any{"name": "f", "kind": "artifact", "spec": map[string]any{"path": "s3://datalake/f/"}})
+	src := folder(t, map[string]string{"a": "1", "b": "2", "c": "3"})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	written := 0
+	o := upload.Options{Project: "p1", File: src, Progress: func(p files.Progress) {
+		if p.FileDone {
+			written++
+			cancel() // Ctrl+C once the first file is written
+		}
+	}}
+	err := artifact.Upload(ctx, env, &bytes.Buffer{}, "id1", o)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err %v, want context.Canceled", err)
+	}
+	if written != 1 {
+		t.Errorf("%d files written after the interruption, want 1", written)
+	}
+	st := status(t, stub, "id1")
+	if msg, _ := st["message"].(string); st["state"] != "ERROR" || !strings.Contains(msg, "interrupted after writing 1 file(s)") {
+		t.Errorf("status %v", st)
+	}
+}
+
 func TestUploadInsideRunRelatesToIt(t *testing.T) {
 	stub, _, env := corestub.EnvWithStore(t)
 	stub.Seed("/-/p1/runs", map[string]any{"name": "r", "kind": "python+job:run"})

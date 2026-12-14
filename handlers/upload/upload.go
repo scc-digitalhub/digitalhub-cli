@@ -7,7 +7,8 @@
 //
 // The entity is created when no id is given. It enters UPLOADING with the upload action, Core
 // assigning spec.path when missing; the files are written there, and the entity becomes READY
-// with status.files, or ERROR with the cause.
+// with status.files, or ERROR with the cause. An interrupted upload (Ctrl+C) ends in ERROR too:
+// left UPLOADING, with part of the files, the entity could not be uploaded into again.
 package upload
 
 import (
@@ -18,7 +19,10 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
+	"time"
 
 	"dhcli/input"
 	"dhcli/output"
@@ -29,6 +33,10 @@ import (
 
 // Action is the lifecycle action that enters UPLOADING.
 const Action = "upload"
+
+// finishTimeout bounds the update of the final state (READY or ERROR), which is sent even after
+// an interruption.
+const finishTimeout = 30 * time.Second
 
 // maxStatusFiles is the most entries written in status.files: longer lists are written empty,
 // the convention for "no cached list, read the store".
@@ -87,6 +95,14 @@ func Run[D models.WithBase](ctx context.Context, w io.Writer, svc Service[D], lc
 	if err != nil {
 		return err
 	}
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	// finish is the context of the final state: not cancelled by the interruption, so that the
+	// entity leaves UPLOADING. Ctrl+C is no longer caught, so a second one quits at once.
+	finish := func() (context.Context, context.CancelFunc) {
+		stop()
+		return context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	}
 
 	// the entity: created, or read
 	var d D
@@ -126,7 +142,9 @@ func Run[D models.WithBase](ctx context.Context, w io.Writer, svc Service[D], lc
 		}
 	}
 	fail := func(cause error) error {
-		if _, err := patchStatus(ctx, svc, d, map[string]any{"state": models.StateError, "message": cause.Error()}); err != nil {
+		fctx, cancel := finish()
+		defer cancel()
+		if _, err := patchStatus(fctx, svc, d, map[string]any{"state": models.StateError, "message": cause.Error()}); err != nil {
 			return fmt.Errorf("%w (setting ERROR failed too: %v)", cause, err)
 		}
 		return cause
@@ -141,7 +159,10 @@ func Run[D models.WithBase](ctx context.Context, w io.Writer, svc Service[D], lc
 
 	written, err := store.Upload(ctx, o.File, path, &files.Options{Overwrite: !o.Add || o.Overwrite, Progress: o.Progress})
 	if err != nil {
-		if errors.Is(err, files.ErrExists) {
+		switch {
+		case ctx.Err() != nil:
+			return fail(fmt.Errorf("upload to %s interrupted after writing %d file(s): %w", path, len(written), ctx.Err()))
+		case errors.Is(err, files.ErrExists):
 			err = fmt.Errorf("%w; use --overwrite to replace them", err)
 		}
 		return fail(fmt.Errorf("upload to %s: %w", path, err))
@@ -168,7 +189,9 @@ func Run[D models.WithBase](ctx context.Context, w io.Writer, svc Service[D], lc
 		statusFiles = list
 	}
 	// a message from an earlier failure no longer applies: null removes it
-	ready, err := patchStatus(ctx, svc, d, map[string]any{"state": models.StateReady, "files": statusFiles, "message": nil})
+	fctx, cancel := finish()
+	defer cancel()
+	ready, err := patchStatus(fctx, svc, d, map[string]any{"state": models.StateReady, "files": statusFiles, "message": nil})
 	if err != nil {
 		return fmt.Errorf("files uploaded to %s, but setting READY failed: %w", path, err)
 	}
