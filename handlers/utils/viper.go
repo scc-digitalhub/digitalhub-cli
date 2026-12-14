@@ -6,6 +6,7 @@ package utils
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -138,9 +139,14 @@ func RegisterIniCfgWithViper(optionalEnv ...string) error {
 			return fmt.Errorf("read ini file: %w", err)
 		}
 		logger.Warn("INI not found; Get information from Env variables")
+		// The command runs on what the environment variables give, whatever fails here: a job
+		// with a read-only home cannot write the ini file, and a command such as init needs no
+		// Core. Commands that need Core report a missing endpoint themselves (CheckEndpoint).
 		envName, bootErr := bootstrapFromEnv(iniPath, optionalEnv...)
 		if bootErr != nil {
-			logger.Error(fmt.Sprintf("Bootstrap failed: %v", bootErr))
+			if !errors.Is(bootErr, errNoEndpoint) {
+				logger.Warn(fmt.Sprintf("%v; using the environment variables only", bootErr))
+			}
 			if envName == "" {
 				envName = resolveEnvName(optionalEnv...)
 			}
@@ -149,8 +155,7 @@ func RegisterIniCfgWithViper(optionalEnv ...string) error {
 		}
 		cfg, err = ini.Load(iniPath)
 		if err != nil {
-			logger.Error(fmt.Sprintf("INI written but cannot reload: %v (ENV-only mode)", err))
-			viper.Set(keys.CurrentEnvironment, viper.GetString(keys.CurrentEnvironment))
+			logger.Warn(fmt.Sprintf("cannot reload the ini file written: %v; using the environment variables only", err))
 			return nil
 		}
 	}
@@ -173,10 +178,16 @@ func RegisterIniCfgWithViper(optionalEnv ...string) error {
 // bootstrapFromEnv creates a new INI by fetching .well-known endpoints when no
 // INI file exists yet but DHCORE_ENDPOINT is available in the environment.
 // AutomaticEnv (set by SetupViperEnv) makes DHCORE_ENDPOINT available to Viper.
+// errNoEndpoint is bootstrapFromEnv's error when the environment variables name no Core.
+var errNoEndpoint = errors.New("no " + keys.DhCoreEndpoint + " in the environment variables")
+
+// bootstrapFromEnv completes the configuration of the environment variables with the one Core
+// publishes and writes it to the ini file. On a write error the configuration is complete in
+// Viper all the same, and the environment's name is returned with the error.
 func bootstrapFromEnv(iniPath string, optionalEnv ...string) (string, error) {
 	baseEndpoint := viper.GetString(keys.DhCoreEndpoint)
 	if baseEndpoint == "" {
-		return "", fmt.Errorf("missing %s: set it in env or run 'dhcli register'", keys.DhCoreEndpoint)
+		return "", errNoEndpoint
 	}
 
 	var additionalKeys []string
@@ -217,11 +228,7 @@ func bootstrapFromEnv(iniPath string, optionalEnv ...string) (string, error) {
 	additionalKeys = append(additionalKeys, keys.IniSource)
 
 	if err := PersistToIni(iniPath, envName, additionalKeys); err != nil {
-		return "", fmt.Errorf("write ini failed: %w", err)
-	}
-
-	if _, err := ini.Load(iniPath); err != nil {
-		return "", fmt.Errorf("ini written but cannot reload: %w", err)
+		return envName, fmt.Errorf("cannot save the configuration to %s: %w", iniPath, err)
 	}
 
 	return envName, nil

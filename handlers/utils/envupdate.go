@@ -105,7 +105,7 @@ func updateEnvironment() {
 
 	cfg, err := FetchConfig(baseEndpoint + "/.well-known/configuration")
 	if err != nil {
-		logger.Error(fmt.Sprintf("Config fetch failed: %v", err))
+		logger.Warn(fmt.Sprintf("Config fetch failed, keeping the stored configuration: %v", err))
 		return
 	}
 	for k, v := range cfg {
@@ -115,7 +115,7 @@ func updateEnvironment() {
 
 	oidc, err := FetchConfig(baseEndpoint + "/.well-known/openid-configuration")
 	if err != nil {
-		logger.Error(fmt.Sprintf("OpenID fetch failed: %v", err))
+		logger.Warn(fmt.Sprintf("OpenID fetch failed, keeping the stored configuration: %v", err))
 		return
 	}
 	for k, v := range oidc {

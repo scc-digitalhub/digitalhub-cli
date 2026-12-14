@@ -35,6 +35,8 @@ func dhcli(t *testing.T, stub *corestub.Server, args ...string) (string, error) 
 type setup struct {
 	ini   string // lines appended to the environment's section
 	stdin string
+	// mode, when set, is given to the ini file after writing it; its folder is then read-only.
+	mode os.FileMode
 }
 
 // dhcliWith runs the command line args against stub, with the ini file and standard input of
@@ -56,6 +58,20 @@ updated_environment = %s
 	if err := os.WriteFile(path, []byte(ini), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if with.mode != 0 {
+		readOnly(t, dir)
+		if err := os.Chmod(path, with.mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := execute(t, path, with.stdin, args...)
+	return out, path, err
+}
+
+// execute runs the command line args with the ini file at path, which may not exist, and
+// standard input stdin, and returns its output.
+func execute(t *testing.T, path, stdin string, args ...string) (string, error) {
+	t.Helper()
 	t.Setenv("DH_CONFIG", path)
 	t.Setenv("PROJECT_NAME", "")
 	// Viper is global: values set by an earlier run (tokens of a login) would leak into this one.
@@ -67,9 +83,22 @@ updated_environment = %s
 	root.SetArgs(args)
 	root.SetOut(&out)
 	root.SetErr(&out)
-	root.SetIn(strings.NewReader(with.stdin))
+	root.SetIn(strings.NewReader(stdin))
 	err := root.ExecuteContext(context.Background())
-	return out.String(), path, err
+	return out.String(), err
+}
+
+// readOnly makes dir read-only until the test ends; the test is skipped where permissions are
+// not enforced (root).
+func readOnly(t *testing.T, dir string) {
+	t.Helper()
+	if os.Geteuid() == 0 {
+		t.Skip("permissions are not enforced for root")
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 }
 
 func TestCommandLine(t *testing.T) {

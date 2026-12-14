@@ -14,7 +14,10 @@ import (
 
 // Run removes the environment env, and unsets it as the default.
 func Run(w io.Writer, env string) error {
-	cfg := utils.LoadIni(false)
+	cfg, err := utils.LoadIni(false)
+	if err != nil {
+		return err
+	}
 	if !cfg.HasSection(env) {
 		return fmt.Errorf("environment %q does not exist: see dhcli list-env", env)
 	}
@@ -23,7 +26,9 @@ func Run(w io.Writer, env string) error {
 	if defaults.Key("current_environment").String() == env {
 		defaults.DeleteKey("current_environment")
 	}
-	utils.SaveIni(cfg)
-	_, err := fmt.Fprintf(w, "'%s' has been removed.\n", env)
+	if err := utils.SaveIni(cfg); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(w, "'%s' has been removed.\n", env)
 	return err
 }

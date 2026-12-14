@@ -15,7 +15,10 @@ import (
 
 // Run prints the current environment and the available ones.
 func Run(w io.Writer) error {
-	cfg := utils.LoadIni(true)
+	cfg, err := utils.LoadIni(true)
+	if err != nil {
+		return err
+	}
 	if current := cfg.Section("DEFAULT").Key("current_environment").String(); current != "" {
 		fmt.Fprintf(w, "Current environment: %s\n", current)
 	}
@@ -29,6 +32,6 @@ func Run(w io.Writer) error {
 		_, err := fmt.Fprintln(w, "No environments available.")
 		return err
 	}
-	_, err := fmt.Fprintf(w, "Available environments: %s\n", strings.Join(names, ", "))
+	_, err = fmt.Fprintf(w, "Available environments: %s\n", strings.Join(names, ", "))
 	return err
 }

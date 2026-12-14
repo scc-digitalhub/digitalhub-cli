@@ -221,8 +221,9 @@ func DoRefresh() error {
 		return fmt.Errorf("failed to apply token response: %w", err)
 	}
 	credKeys = append(credKeys, keys.CredentialsList)
+	// The new tokens are in Viper: the command goes on even when the ini file is read-only.
 	if err := PersistCurrentEnv(credKeys); err != nil {
-		return fmt.Errorf("failed to persist refreshed tokens: %w", err)
+		logger.Warn(fmt.Sprintf("cannot save the refreshed tokens: %v; they are used for this command only", err))
 	}
 
 	return nil

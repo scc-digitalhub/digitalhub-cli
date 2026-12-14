@@ -14,12 +14,17 @@ import (
 
 // Run makes env the default environment.
 func Run(w io.Writer, env string) error {
-	cfg := utils.LoadIni(false)
+	cfg, err := utils.LoadIni(false)
+	if err != nil {
+		return err
+	}
 	if !cfg.HasSection(env) {
 		return fmt.Errorf("environment %q does not exist: see dhcli list-env", env)
 	}
 	cfg.Section("DEFAULT").Key("current_environment").SetValue(env)
-	utils.SaveIni(cfg)
-	_, err := fmt.Fprintf(w, "Switched default to '%s'.\n", env)
+	if err := utils.SaveIni(cfg); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(w, "Switched default to '%s'.\n", env)
 	return err
 }

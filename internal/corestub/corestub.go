@@ -33,6 +33,7 @@ type Request struct {
 	Path   string // without /api/v1
 	Query  url.Values
 	Body   string
+	Auth   string // the Authorization header
 }
 
 // Server is the stub.
@@ -125,7 +126,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1")
 	s.mu.Lock()
-	s.Requests = append(s.Requests, Request{r.Method, path, r.URL.Query(), string(body)})
+	s.Requests = append(s.Requests, Request{r.Method, path, r.URL.Query(), string(body), r.Header.Get("Authorization")})
 	h := s.handlers[r.Method+" "+path]
 	s.mu.Unlock()
 	if h != nil {

@@ -56,8 +56,13 @@ var loginTimeout = 180 * time.Second
 // Run logs in in the browser: OAuth2 authorization code with PKCE. It prints the authorization URL
 // to out and waits for Enter on in before opening the browser.
 func Run(in io.Reader, out io.Writer) error {
+	if err := utils.CheckEndpoint(); err != nil {
+		return err
+	}
 	utils.CheckUpdateEnvironment()
-	utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax)
+	if err := utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax); err != nil {
+		return err
+	}
 
 	verifier, challenge := generatePKCE()
 	state := randomString(32)
@@ -113,8 +118,13 @@ func Run(in io.Reader, out io.Writer) error {
 // Access Token as the subject token. This is suitable for non-interactive
 // environments such as CI jobs or containers.
 func RunPAT(pat string) error {
+	if err := utils.CheckEndpoint(); err != nil {
+		return err
+	}
 	utils.CheckUpdateEnvironment()
-	utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax)
+	if err := utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax); err != nil {
+		return err
+	}
 
 	scopes := discoveredScopes()
 	if len(scopes) == 0 {
@@ -150,8 +160,13 @@ const passwordGrant = "password"
 // the OAuth2 password grant. It always asks for a refresh token and the credentials, as the other
 // logins get them. The password is sent once and never stored.
 func RunPassword(username, password string) error {
+	if err := utils.CheckEndpoint(); err != nil {
+		return err
+	}
 	utils.CheckUpdateEnvironment()
-	utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax)
+	if err := utils.CheckApiLevel(keys.ApiLevelKey, keys.LoginMin, keys.LoginMax); err != nil {
+		return err
+	}
 
 	// An environment that lists its grants and not this one has basic users disabled. One that
 	// lists none was registered before the list was kept: let the token endpoint answer.
@@ -221,7 +236,7 @@ func storeTokens(body []byte) error {
 	}
 	credKeys = append(credKeys, keys.CredentialsList)
 	if err := utils.PersistCurrentEnv(credKeys); err != nil {
-		logger.Error(fmt.Sprintf("persist error: %v", err))
+		return fmt.Errorf("logged in, but the credentials could not be saved: %w", err)
 	}
 	return nil
 }

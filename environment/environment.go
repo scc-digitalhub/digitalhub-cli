@@ -48,6 +48,9 @@ func New(coreCfg core.Config, filesCfg files.Config) (*Env, error) {
 // refreshed when stale, the API level must be supported, and the credentials are validated
 // (tokens are refreshed when needed).
 func Load() (*Env, error) {
+	if err := utils.CheckEndpoint(); err != nil {
+		return nil, err
+	}
 	utils.CheckUpdateEnvironment()
 	if err := checkAPILevel(keys.MinApiLevel, 0); err != nil {
 		return nil, err
