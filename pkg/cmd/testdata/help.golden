@@ -742,6 +742,12 @@ Log in to the environment
       --pat string                    personal access token, to log in without a browser
   -u, --username string               username, to log in without a browser with a password
 
+## dhcli mcp
+dhcli mcp [flags]
+Serve the platform to agents over the Model Context Protocol
+      --allow-write[=true|false]   also offer the tools that change things: create, update and delete entities, run, stop and resume, upload and download files
+      --dir stringArray            folder the tools may read and write files in; repeat it for more (default: the current folder)
+
 ## dhcli metrics
 dhcli metrics [entity] [flags]
 Print the resources the instance, a project or a run uses
