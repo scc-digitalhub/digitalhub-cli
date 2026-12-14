@@ -41,14 +41,14 @@ type agentWorkspace struct {
 // installAgentWorkspace fetches the connected Core version and installs
 // the latest agent templates (falling back to embedded templates if offline)
 // in the current working directory.
-func installAgentWorkspace(overwrite bool) error {
+func installAgentWorkspace(overwrite, mcp bool) error {
 	root, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("resolve agent workspace: %w", err)
 	}
 	agent, err := prepareAgentWorkspace(
 		&http.Client{Timeout: 30 * time.Second},
-		viper.GetString(keys.DhCoreEndpoint), root, overwrite,
+		viper.GetString(keys.DhCoreEndpoint), root, overwrite, mcp,
 	)
 	if err != nil {
 		return fmt.Errorf("prepare agent workspace: %w", err)
@@ -89,7 +89,7 @@ func fetchCoreConfiguration(client *http.Client, url string) ([]byte, error) {
 	return body, nil
 }
 
-func prepareAgentWorkspace(client *http.Client, endpoint, root string, overwrite bool) (*agentWorkspace, error) {
+func prepareAgentWorkspace(client *http.Client, endpoint, root string, overwrite, mcp bool) (*agentWorkspace, error) {
 	if endpoint == "" {
 		return nil, fmt.Errorf("Core endpoint is missing; register and select an environment first")
 	}
@@ -108,7 +108,13 @@ func prepareAgentWorkspace(client *http.Client, endpoint, root string, overwrite
 		return nil, err
 	}
 	docsURL := agentDocsBase + "/" + branch
-	files, sourceInfo, err := templates.RenderLatest(client, docsURL)
+	render := func() (map[string]string, templates.SourceInfo, error) {
+		return templates.RenderLatest(client, docsURL)
+	}
+	if mcp {
+		render = func() (map[string]string, templates.SourceInfo, error) { return templates.RenderMCP(docsURL) }
+	}
+	files, sourceInfo, err := render()
 	if err != nil {
 		return nil, fmt.Errorf("render agent templates: %w", err)
 	}
@@ -171,7 +177,7 @@ func (w *agentWorkspace) pendingFiles() ([]string, error) {
 		if !info.Mode().IsRegular() {
 			return nil, fmt.Errorf("agent destination is not a regular file: %s", target)
 		}
-		if w.templateSource.Kind != "remote" {
+		if !w.templateSource.IsCurrent() {
 			continue
 		}
 		content, err := os.ReadFile(target)
@@ -245,7 +251,7 @@ func (w *agentWorkspace) install() (err error) {
 		}
 
 		var file *os.File
-		if !w.overwrite || w.templateSource.Kind != "remote" {
+		if !w.overwrite || !w.templateSource.IsCurrent() {
 			file, err = root.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
 			if err != nil {
 				if os.IsExist(err) {

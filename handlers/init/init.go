@@ -10,6 +10,7 @@ import (
 	"io"
 
 	"dhcli/keys"
+	"dhcli/templates"
 )
 
 // Options select and tune the steps of `dhcli init`.
@@ -26,6 +27,9 @@ type Options struct {
 	Overwrite bool
 	// SkipGitignore leaves .gitignore alone.
 	SkipGitignore bool
+	// MCP installs the MCP edition of the agent templates, which uses the tools of the dhcli MCP
+	// server, and registers the server in .mcp.json. Requires the agent step.
+	MCP bool
 }
 
 // Run performs the selected steps, in order: virtual environment, .env, agent templates, local
@@ -39,6 +43,9 @@ func Run(w io.Writer, o Options) error {
 	}
 	if !o.Venv && o.Pre {
 		return errors.New("--pre requires the venv step")
+	}
+	if o.MCP && !o.Agent {
+		return errors.New("--mcp requires the agent step")
 	}
 
 	var paths []string
@@ -60,10 +67,17 @@ func Run(w io.Writer, o Options) error {
 		paths = append(paths, ".env")
 	}
 	if o.Agent {
-		if err := installAgentWorkspace(o.Overwrite); err != nil {
+		if err := installAgentWorkspace(o.Overwrite, o.MCP); err != nil {
 			return fmt.Errorf("agent templates: %w", err)
 		}
-		paths = append(paths, "AGENTS.md", "CLAUDE.md", ".agents/skills")
+		paths = append(paths, "AGENTS.md", "CLAUDE.md", templates.SkillsDir)
+		if o.MCP {
+			if err := registerMCPServer(w, o.Environment, o.Overwrite); err != nil {
+				return fmt.Errorf("%s: %w", mcpConfigName, err)
+			}
+			// not .mcp.json: it is made to be shared, and holds no credentials
+			paths = append(paths, templates.ClaudeSkillsDir)
+		}
 	}
 	if o.Config {
 		if err := writeLocalConfig(keys.IniName, o.Overwrite); err != nil {

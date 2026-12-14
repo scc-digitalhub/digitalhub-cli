@@ -560,6 +560,7 @@ Initialize a virtual environment, .env, agent templates and local configuration
       --config[=true|false]           write the current environment to a local .dhcore.ini file
       --env-file[=true|false]         write configuration and credentials to a local .env file
       --environment string            registered environment to use (overrides --env)
+      --mcp[=true|false]              with the agent step, install the agent templates for the tools of the dhcli MCP server, and register the server in .mcp.json
       --overwrite[=true|false]        update an existing venv and initialization files without asking
       --pre[=true|false]              include pre-release versions when installing
       --skip-gitignore[=true|false]   do not create or update .gitignore
