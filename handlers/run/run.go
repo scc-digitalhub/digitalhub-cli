@@ -11,12 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 
 	"dhcli/handlers/get"
 	"dhcli/input"
 	"dhcli/output"
 
+	"github.com/scc-digitalhub/digitalhub-cli-sdk/sdk/core"
 	"github.com/scc-digitalhub/digitalhub-cli-sdk/sdk/models"
 )
 
@@ -77,17 +79,46 @@ func Execute[E, R models.WithBase](ctx context.Context, w io.Writer, executables
 			body[k] = v
 		}
 	}
-	r, err := input.Convert[R](body)
-	if err != nil {
-		return err
-	}
-	created, err := runs.Create(ctx, r)
+	created, err := start(ctx, runs, body)
 	if err != nil {
 		return err
 	}
 	return output.Write(w, f, created, func(w io.Writer) error {
 		return output.Done(w, "run", created, "created for "+task+" of "+e.GetName())
 	})
+}
+
+// maxNames is how many names a run without one is tried with.
+const maxNames = 5
+
+// start creates the run. A DTO always sends a name, and Core refuses an empty one, but picks a name
+// when it is the id, which is therefore sent as both. Core picks among few names, and refuses the
+// one it picked when a run of another kind has it: then it is asked again.
+func start[R any](ctx context.Context, runs Creator[R], body map[string]any) (R, error) {
+	name, _ := body["name"].(string)
+	for try := 1; ; try++ {
+		var zero R
+		if name == "" {
+			id, err := input.NewID()
+			if err != nil {
+				return zero, err
+			}
+			body["id"], body["name"] = id, id
+		}
+		r, err := input.Convert[R](body)
+		if err != nil {
+			return zero, err
+		}
+		created, err := runs.Create(ctx, r)
+		if err == nil || name != "" || try == maxNames || !nameTaken(err) {
+			return created, err
+		}
+	}
+}
+
+func nameTaken(err error) bool {
+	var e *core.Error
+	return errors.As(err, &e) && (e.Status == http.StatusBadRequest || e.Status == http.StatusConflict) && strings.Contains(e.Message, "already exists")
 }
 
 // TaskKind returns the kind of task: task as is when it names a runtime (python+job), otherwise

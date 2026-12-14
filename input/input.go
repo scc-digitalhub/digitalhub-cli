@@ -7,6 +7,8 @@ package input
 
 import (
 	"bufio"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,6 +45,16 @@ func Convert[D any](m map[string]any) (D, error) {
 	}
 	err = json.Unmarshal(data, &d)
 	return d, err
+}
+
+// NewID returns a random id, as Core and the Python SDK make them: the 32 hex digits of a UUID.
+func NewID() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80 // version 4
+	return hex.EncodeToString(b), nil
 }
 
 // Confirm asks question on w and reads the answer from r: empty or y is yes, n is no.
