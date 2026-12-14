@@ -116,6 +116,22 @@ aliases: runs
   -p, --project string          project (default $PROJECT_NAME)
   -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
 
+## dhcli create secret
+dhcli create secret [name] [flags]
+Create a secret, with its value
+aliases: secrets
+      --description string         description (metadata.description)
+  -f, --file string                YAML or JSON definition; the flags below override its fields
+      --from-file string           read the value from a file, as it is
+  -k, --kind string                kind
+      --labels strings             comma-separated labels (metadata.labels)
+  -n, --name string                name
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
+  -r, --reset-id[=true|false]      remove the id of the file, so that Core assigns a new one
+      --value string               the value; shell history and other users of the machine can see it: prefer --from-file or --value-stdin
+      --value-stdin[=true|false]   read the value from standard input, without the trailing newline
+
 ## dhcli create task
 dhcli create task [flags]
 Create a task
@@ -236,6 +252,16 @@ aliases: projects
 dhcli delete run <id> [flags]
 Delete a run by id
 aliases: runs
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
+      --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
+  -y, --yes[=true|false]    do not ask for confirmation
+
+## dhcli delete secret
+dhcli delete secret [id] [flags]
+Delete a secret and its value, by id or name
+aliases: secrets
+  -n, --name string         delete the secret with this name, instead of an id
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -451,6 +477,15 @@ aliases: runs
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
 
+## dhcli get secret
+dhcli get secret [id] [flags]
+Print a secret by id or name, without its value unless asked
+aliases: secrets
+  -n, --name string               get the secret with this name, instead of an id
+  -o, --out string                output format (short, json, yaml)
+  -p, --project string            project (default $PROJECT_NAME)
+      --show-value[=true|false]   also print the value
+
 ## dhcli get task
 dhcli get task <id> [flags]
 Print a task by id
@@ -573,6 +608,16 @@ aliases: runs
   -s, --state string      filter by state
       --task string       filter by task key
       --workflow string   filter by workflow key
+
+## dhcli list secret
+dhcli list secret [flags]
+List secrets, without their values
+aliases: secrets
+  -k, --kind string      filter by kind
+  -n, --name string      filter by name
+  -o, --out string       output format (short, json, yaml)
+  -p, --project string   project (default $PROJECT_NAME)
+  -s, --state string     filter by state
 
 ## dhcli list task
 dhcli list task [flags]
@@ -821,6 +866,18 @@ aliases: runs
       --force[=true|false]   also replace the spec; requires the owner or an admin
   -o, --out string           output format (short, json, yaml)
   -p, --project string       project (default $PROJECT_NAME)
+
+## dhcli update secret
+dhcli update secret [id] [flags]
+Replace a secret with the object of a file, set its value, or both
+aliases: secrets
+  -f, --file string                YAML or JSON file with the whole object
+      --from-file string           read the new value from a file, as it is
+  -n, --name string                update the secret with this name, instead of an id
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
+      --value string               the new value; shell history and other users of the machine can see it: prefer --from-file or --value-stdin
+      --value-stdin[=true|false]   read the new value from standard input, without the trailing newline
 
 ## dhcli update task
 dhcli update task <id> [flags]

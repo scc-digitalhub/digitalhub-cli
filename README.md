@@ -59,7 +59,7 @@ The commands on runs (`run`, `stop`, `resume`, `log`, `services`, `proxy`, `port
 listed below.
 
 The entities are `project`, `artifact`, `dataitem`, `model`, `function`, `workflow`, `task`,
-`run`, `trigger`, `containerimage` and `extension`. Commands work on the selected environment;
+`run`, `trigger`, `containerimage`, `extension` and `secret`. Commands work on the selected environment;
 the global `--env` (`-e`) flag selects another registered one.
 
 ### Entities
@@ -71,7 +71,7 @@ the global `--env` (`-e`) flag selects another registered one.
 | `list <entity>` | all | List, filtered by `-n`, `-k`, `-s` (state) and per-entity filters, e.g. `list run --function`, `--task`, `--action`. Versioned entities show the latest versions; `-n` lists every version of a name. |
 | `update <entity> <id>` | all | Replace with the whole object in a file (`-f`). `--force` also replaces the spec. |
 | `delete <entity> [id]` | all | Delete by id or, for versioned entities, every version of a name (`-n`). Asks for confirmation unless `-y`. Deleting a project deletes what it contains. Core deletes in the background (state `DELETING`): the command waits until the entity is gone, or fails with its `ERROR` message; `--timeout` limits the wait and Ctrl-C stops it, the deletion continues in both cases. `--wait=false` returns once the deletion has started. |
-| `events <entity> [id]` | all but extension | Print the events Core pushes for the entity, or one of them, until Ctrl+C. |
+| `events <entity> [id]` | all but extension and secret | Print the events Core pushes for the entity, or one of them, until Ctrl+C. |
 | `run <entity> [id]` | function, workflow, trigger | `run function` and `run workflow` create a run of a task (`-t`): its kind (`python+job`) or its action only (`job`). Core finds or creates the task. A run definition (`-f`) gives the run's name, metadata and spec. `run trigger` starts a trigger. |
 | `stop trigger [id]` | trigger | Stop a trigger. |
 | `metrics [entity]` | project, run | The resources the instance, a project or a run uses. `-f` refreshes every `--interval` (15s). |
@@ -89,6 +89,20 @@ updated and deleted by id:
 dhcli list extension project my-project
 dhcli create extension dataitem <dataitem-id> -p my-project -f extension.yaml
 dhcli get extension <extension-id> -p my-project
+```
+
+Secrets are unique by name in a project: `get`, `update` and `delete` take an id or `-n`.
+Their value is kept apart from the object, by Core's secret provider (Kubernetes). It is given
+to `create` and `update` with `--from-file` (the file as it is), `--value-stdin` (without the
+trailing newline) or `--value` (visible in the shell history), and printed only by
+`get --show-value` (in JSON and YAML, the top-level field `value`). When storing the value of a
+new secret fails, the secret is removed. Core keeps the spec of a secret: `update -f` changes
+only its metadata.
+
+```sh
+dhcli create secret db-password --from-file ./password.txt -p my-project
+echo "$TOKEN" | dhcli update secret -n api-token --value-stdin -p my-project
+dhcli get secret -n db-password --show-value -p my-project
 ```
 
 Upload progress is shown on a terminal; with `-v` a line per file is kept.

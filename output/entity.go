@@ -20,8 +20,8 @@ func Row(d models.WithBase) []string {
 	return []string{d.GetName(), d.GetID(), d.GetKind(), Meta(d, "updated"), State(d), strings.Join(Labels(d), ", ")}
 }
 
-// Describe prints the main fields of a DTO.
-func Describe(w io.Writer, d models.WithBase) error {
+// Describe prints the main fields of a DTO, then extra fields, aligned with them.
+func Describe(w io.Writer, d models.WithBase, extra ...[2]string) error {
 	pairs := [][2]string{{"Name", d.GetName()}}
 	if s, ok := d.(models.WithStatus); ok {
 		pairs = append(pairs, [2]string{"State", string(s.State())})
@@ -39,7 +39,7 @@ func Describe(w io.Writer, d models.WithBase) error {
 			[2]string{"Updated by", Meta(d, "updated_by")},
 		)
 	}
-	return Fields(w, pairs...)
+	return Fields(w, append(pairs, extra...)...)
 }
 
 // Done reports the outcome of a command on a DTO: "<what> <name> (<id>): <message>", with the
