@@ -19,9 +19,9 @@ func secretCmd() *cobra.Command {
 	var o handler.Options
 	var showValue bool
 	cmd := &cobra.Command{
-		Use:     "secret [id]",
+		Use:     "secret [name|id]",
 		Aliases: []string{"secrets"},
-		Short:   "Print a secret by id or name, without its value unless asked",
+		Short:   "Print a secret by name or id, without its value unless asked",
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			env, err := environment.Load()
@@ -32,7 +32,7 @@ func secretCmd() *cobra.Command {
 		},
 	}
 	bindFlags(cmd, &o, true, false)
-	cmd.Flags().StringVarP(&o.Name, "name", "n", "", "get the secret with this name, instead of an id")
+	cmd.Flags().StringVarP(&o.Name, "name", "n", "", "get the secret with this name (same as the argument)")
 	cmd.Flags().BoolVar(&showValue, "show-value", false, "also print the value")
 	return cmd
 }

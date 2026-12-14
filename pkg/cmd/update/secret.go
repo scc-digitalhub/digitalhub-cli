@@ -21,13 +21,13 @@ func secretCmd() *cobra.Command {
 	var v secret.Value
 	var name string
 	cmd := &cobra.Command{
-		Use:     "secret [id]",
+		Use:     "secret [name|id]",
 		Aliases: []string{"secrets"},
 		Short:   "Replace a secret with the object of a file, set its value, or both",
 		Long: `Replace a secret with the object of a file, set its value, or both.
 
 Core keeps the spec of a secret: a file changes only its metadata.`,
-		Example: `  dhcli update secret -n db-password --from-file ./password.txt`,
+		Example: `  dhcli update secret db-password --from-file ./password.txt`,
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			v.LiteralSet = cmd.Flags().Changed("value")
@@ -44,7 +44,7 @@ Core keeps the spec of a secret: a file changes only its metadata.`,
 	}
 	f := cmd.Flags()
 	f.StringVarP(&o.Project, "project", "p", "", "project (default $PROJECT_NAME)")
-	f.StringVarP(&name, "name", "n", "", "update the secret with this name, instead of an id")
+	f.StringVarP(&name, "name", "n", "", "update the secret with this name (same as the argument)")
 	f.StringVarP(&o.File, "file", "f", "", "YAML or JSON file with the whole object")
 	f.StringVar(&v.Literal, "value", "", "the new value; shell history and other users of the machine can see it: prefer --from-file or --value-stdin")
 	f.StringVar(&v.File, "from-file", "", "read the new value from a file, as it is")

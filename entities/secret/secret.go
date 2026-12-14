@@ -105,17 +105,27 @@ func (c Client) SetValue(ctx context.Context, name, value string) error {
 	return c.values.Store(ctx, map[string]string{name: value})
 }
 
-// resolve returns id, or the id of the secret named name: one of the two is required.
-func (c Client) resolve(ctx context.Context, id, name string) (string, error) {
+// Find returns the secret with id ref, else the one named ref, or the one named name: ref or
+// name is required. Names are unique in a project and are what `list secret` shows, so the
+// argument of a command can be either: it is read as an id first, and only when Core has no
+// secret with that id (404) is it looked up as a name. The error is a 404 *core.Error when there
+// is no such secret.
+func (c Client) Find(ctx context.Context, ref, name string) (Secret, error) {
 	switch {
-	case id != "" && name != "":
-		return "", fmt.Errorf("use either an id or --name, not both")
-	case id != "":
-		return id, nil
+	case ref != "" && name != "":
+		return Secret{}, fmt.Errorf("use either a name or id argument, or --name, not both")
 	case name != "":
-		s, err := c.GetLatestByName(ctx, name)
-		return s.ID, err
-	default:
-		return "", fmt.Errorf("an id or --name is required")
+		return c.GetLatestByName(ctx, name)
+	case ref == "":
+		return Secret{}, fmt.Errorf("a secret name or id is required")
 	}
+	s, err := c.Get(ctx, ref)
+	if !core.IsNotFound(err) {
+		return s, err
+	}
+	s, err = c.GetLatestByName(ctx, ref)
+	if core.IsNotFound(err) {
+		return Secret{}, &core.Error{Status: http.StatusNotFound, Message: fmt.Sprintf("no secret with id or name %q", ref)}
+	}
+	return s, err
 }

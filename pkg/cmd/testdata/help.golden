@@ -258,10 +258,10 @@ aliases: runs
   -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete secret
-dhcli delete secret [id] [flags]
-Delete a secret and its value, by id or name
+dhcli delete secret [name|id] [flags]
+Delete a secret and its value, by name or id
 aliases: secrets
-  -n, --name string         delete the secret with this name, instead of an id
+  -n, --name string         delete the secret with this name (same as the argument)
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -478,10 +478,10 @@ aliases: runs
   -p, --project string   project (default $PROJECT_NAME)
 
 ## dhcli get secret
-dhcli get secret [id] [flags]
-Print a secret by id or name, without its value unless asked
+dhcli get secret [name|id] [flags]
+Print a secret by name or id, without its value unless asked
 aliases: secrets
-  -n, --name string               get the secret with this name, instead of an id
+  -n, --name string               get the secret with this name (same as the argument)
   -o, --out string                output format (short, json, yaml)
   -p, --project string            project (default $PROJECT_NAME)
       --show-value[=true|false]   also print the value
@@ -868,12 +868,12 @@ aliases: runs
   -p, --project string       project (default $PROJECT_NAME)
 
 ## dhcli update secret
-dhcli update secret [id] [flags]
+dhcli update secret [name|id] [flags]
 Replace a secret with the object of a file, set its value, or both
 aliases: secrets
   -f, --file string                YAML or JSON file with the whole object
       --from-file string           read the new value from a file, as it is
-  -n, --name string                update the secret with this name, instead of an id
+  -n, --name string                update the secret with this name (same as the argument)
   -o, --out string                 output format (short, json, yaml)
   -p, --project string             project (default $PROJECT_NAME)
       --value string               the new value; shell history and other users of the machine can see it: prefer --from-file or --value-stdin

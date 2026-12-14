@@ -14,24 +14,24 @@ import (
 	"dhcli/output"
 )
 
-// Get prints a secret, by id or name, and its value with showValue: `dhcli get secret`. In JSON
-// and YAML the value is the top-level field "value".
-func Get(ctx context.Context, env *environment.Env, w io.Writer, id string, o get.Options, showValue bool) error {
+// Get prints a secret, by name or id (ref) or by o.Name, and its value with showValue:
+// `dhcli get secret`. In JSON and YAML the value is the top-level field "value".
+func Get(ctx context.Context, env *environment.Env, w io.Writer, ref string, o get.Options, showValue bool) error {
 	project, err := environment.Project(o.Project)
 	if err != nil {
 		return err
-	}
-	c := New(env.Core(), project)
-	if !showValue {
-		return get.Run(ctx, w, c, id, o)
 	}
 	f, err := output.ParseFormat(o.Output)
 	if err != nil {
 		return err
 	}
-	s, err := get.Find(ctx, c, id, o.Name)
+	c := New(env.Core(), project)
+	s, err := c.Find(ctx, ref, o.Name)
 	if err != nil {
 		return err
+	}
+	if !showValue {
+		return output.Write(w, f, s, func(w io.Writer) error { return output.Describe(w, s) })
 	}
 	value, err := c.Value(ctx, s.Name)
 	if err != nil {

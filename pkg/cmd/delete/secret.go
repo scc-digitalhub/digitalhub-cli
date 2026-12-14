@@ -18,9 +18,9 @@ func init() { register(secretCmd) }
 func secretCmd() *cobra.Command {
 	var o handler.Options
 	cmd := &cobra.Command{
-		Use:     "secret [id]",
+		Use:     "secret [name|id]",
 		Aliases: []string{"secrets"},
-		Short:   "Delete a secret and its value, by id or name",
+		Short:   "Delete a secret and its value, by name or id",
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			env, err := environment.Load()
@@ -31,6 +31,6 @@ func secretCmd() *cobra.Command {
 		},
 	}
 	bindFlags(cmd, &o, true, false)
-	cmd.Flags().StringVarP(&o.Name, "name", "n", "", "delete the secret with this name, instead of an id")
+	cmd.Flags().StringVarP(&o.Name, "name", "n", "", "delete the secret with this name (same as the argument)")
 	return cmd
 }

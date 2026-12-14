@@ -198,6 +198,34 @@ func TestGet(t *testing.T) {
 	}
 }
 
+// The argument is an id, read with Core's get, or else a name, as list shows them.
+func TestGetByNameOrID(t *testing.T) {
+	stub, env := corestub.Env(t)
+	stub.Seed(base, map[string]any{"name": "tok", "kind": "secret"})
+	stub.Seed(base, map[string]any{"name": "id1", "kind": "secret"})
+	ctx := context.Background()
+
+	for ref, want := range map[string]string{"tok": `"id": "id1"`, "id2": `"name": "id1"`, "id1": `"name": "tok"`} {
+		var out bytes.Buffer
+		if err := secret.Get(ctx, env, &out, ref, get.Options{Project: "p1", Output: "json"}, false); err != nil {
+			t.Fatal(ref, err)
+		}
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("%s: %s", ref, out.String())
+		}
+	}
+	var out bytes.Buffer
+	if n := calls(stub, "GET", base+"/tok"); n != 1 {
+		t.Errorf("tok read as an id %d times, want 1", n)
+	}
+	if err := secret.Get(ctx, env, &out, "nope", get.Options{Project: "p1"}, false); err == nil || !strings.Contains(err.Error(), `no secret with id or name "nope"`) {
+		t.Errorf("unknown: %v", err)
+	}
+	if err := secret.Get(ctx, env, &out, "tok", get.Options{Project: "p1", Name: "tok"}, false); err == nil || !strings.Contains(err.Error(), "not both") {
+		t.Errorf("both: %v", err)
+	}
+}
+
 func TestListFiltersByName(t *testing.T) {
 	stub, env := corestub.Env(t)
 	stub.Seed(base, map[string]any{"name": "tok", "kind": "secret"})
@@ -222,7 +250,7 @@ func TestUpdate(t *testing.T) {
 
 	var out bytes.Buffer
 	v := secret.Value{Literal: "new", LiteralSet: true}
-	if err := secret.Update(ctx, env, nil, &out, "", "tok", update.Options{Project: "p1"}, v); err != nil {
+	if err := secret.Update(ctx, env, nil, &out, "tok", "", update.Options{Project: "p1"}, v); err != nil {
 		t.Fatal(err)
 	}
 	if stored["tok"] != "new" || !strings.Contains(out.String(), "value updated") || calls(stub, "PUT", base+"/id1") != 0 {
@@ -251,7 +279,7 @@ func TestDeleteByName(t *testing.T) {
 	stub.Seed(base, map[string]any{"name": "tok", "kind": "secret"})
 
 	var out bytes.Buffer
-	if err := secret.Delete(context.Background(), env, nil, &out, "", del.Options{Project: "p1", Name: "tok", Yes: true, Wait: true}); err != nil {
+	if err := secret.Delete(context.Background(), env, nil, &out, "tok", del.Options{Project: "p1", Yes: true, Wait: true}); err != nil {
 		t.Fatal(err)
 	}
 	if len(stub.Objects(base)) != 0 || out.String() != "Deleted secret id1.\n" {

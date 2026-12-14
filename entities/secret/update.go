@@ -14,9 +14,10 @@ import (
 	"dhcli/output"
 )
 
-// Update replaces a secret with the object of o.File, sets its value from v, or both:
-// `dhcli update secret`. Core keeps the spec of a secret: only its metadata changes.
-func Update(ctx context.Context, env *environment.Env, r io.Reader, w io.Writer, id, name string, o update.Options, v Value) error {
+// Update replaces a secret, by name or id (ref) or by name, with the object of o.File, sets its
+// value from v, or both: `dhcli update secret`. Core keeps the spec of a secret: only its
+// metadata changes.
+func Update(ctx context.Context, env *environment.Env, r io.Reader, w io.Writer, ref, name string, o update.Options, v Value) error {
 	project, err := environment.Project(o.Project)
 	if err != nil {
 		return err
@@ -34,23 +35,21 @@ func Update(ctx context.Context, env *environment.Env, r io.Reader, w io.Writer,
 		return errors.New("nothing to update: use -f for the object, or --value, --from-file or --value-stdin for the value")
 	}
 	c := New(env.Core(), project)
-	if id, err = c.resolve(ctx, id, name); err != nil {
+	s, err := c.Find(ctx, ref, name)
+	if err != nil {
 		return err
 	}
 
-	var s Secret
 	message := "value updated"
 	if o.File != "" {
-		dto, err := update.Build[Secret](o, id)
+		dto, err := update.Build[Secret](o, s.ID)
 		if err != nil {
 			return err
 		}
-		if s, err = c.Update(ctx, id, dto, false); err != nil {
+		if s, err = c.Update(ctx, s.ID, dto, false); err != nil {
 			return err
 		}
 		message = "updated"
-	} else if s, err = c.Get(ctx, id); err != nil {
-		return err
 	}
 	if set {
 		if err := c.SetValue(ctx, s.Name, value); err != nil {

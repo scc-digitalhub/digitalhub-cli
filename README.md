@@ -91,7 +91,8 @@ dhcli create extension dataitem <dataitem-id> -p my-project -f extension.yaml
 dhcli get extension <extension-id> -p my-project
 ```
 
-Secrets are unique by name in a project: `get`, `update` and `delete` take an id or `-n`.
+Secrets are unique by name in a project: `get`, `update` and `delete` take the name or the id
+as argument (read as an id first, then as a name), or `-n`.
 Their value is kept apart from the object, by Core's secret provider (Kubernetes). It is given
 to `create` and `update` with `--from-file` (the file as it is), `--value-stdin` (without the
 trailing newline) or `--value` (visible in the shell history), and printed only by
@@ -101,8 +102,8 @@ only its metadata.
 
 ```sh
 dhcli create secret db-password --from-file ./password.txt -p my-project
-echo "$TOKEN" | dhcli update secret -n api-token --value-stdin -p my-project
-dhcli get secret -n db-password --show-value -p my-project
+echo "$TOKEN" | dhcli update secret api-token --value-stdin -p my-project
+dhcli get secret db-password --show-value -p my-project
 ```
 
 Upload progress is shown on a terminal; with `-v` a line per file is kept.
