@@ -158,6 +158,34 @@ func TestDeleteWaits(t *testing.T) {
 	}
 }
 
+// TestUnknownEntity checks that a verb refuses an entity it does not have, before reading the
+// flags of its entities or the configuration, and prints its help without one.
+func TestUnknownEntity(t *testing.T) {
+	stub := corestub.New(t)
+	for _, args := range [][]string{
+		{"get", "artifcat", "id1"},
+		{"get", "artifcat", "id1", "-o", "json", "-p", "p1"},
+		{"upload", "artifcat", "-p", "p1"},
+	} {
+		_, err := dhcli(t, stub, args...)
+		if err == nil || !strings.Contains(err.Error(), `unknown entity "artifcat" for "dhcli `+args[0]+`" (did you mean artifact?)`) {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+	if _, err := dhcli(t, stub, "download", "foo"); err == nil || !strings.HasSuffix(err.Error(), "use one of: artifact, dataitem, model") {
+		t.Errorf("download foo: %v", err)
+	}
+	for _, args := range [][]string{{"get"}, {"get", "--bogus"}} {
+		out, err := dhcli(t, stub, args...)
+		if err != nil || !strings.Contains(out, "Available Commands") {
+			t.Errorf("%v: %v\n%s", args, err, out)
+		}
+	}
+	if n := len(stub.Requests); n != 0 {
+		t.Errorf("%d requests to Core", n)
+	}
+}
+
 // resetFlags sets every flag back to its default: cobra keeps the values of an earlier run.
 func resetFlags(c *cobra.Command) {
 	reset := func(f *pflag.Flag) {

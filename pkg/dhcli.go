@@ -6,13 +6,16 @@ package pkg
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"slices"
+	"strings"
 
 	"dhcli/handlers/utils"
 
 	"github.com/charmbracelet/fang"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 var version string
@@ -83,8 +86,60 @@ func Execute() {
 	}
 }
 
+// RegisterCommand adds cmd to dhcli. A command in cmd's tree that only groups subcommands
+// (`dhcli get <entity>`) is made to refuse an unknown subcommand: see guardGroups.
 func RegisterCommand(cmd *cobra.Command) {
+	guardGroups(cmd)
 	dhcli.AddCommand(cmd)
+}
+
+// guardGroups makes every command in cmd's tree that has subcommands and no action of its own
+// fail on an unknown subcommand, as cobra does only for the root: otherwise `dhcli get artifcat`
+// prints the help and exits 0, and `dhcli get artifcat -p x` blames -p. Without arguments the
+// help is printed, as before. The subcommands are read when the command runs, so the guard knows
+// nothing of entities and covers whatever registered itself.
+func guardGroups(cmd *cobra.Command) {
+	for _, sub := range cmd.Commands() {
+		guardGroups(sub)
+	}
+	if !cmd.HasSubCommands() || cmd.Runnable() {
+		return
+	}
+	if cmd.SuggestionsMinimumDistance <= 0 {
+		cmd.SuggestionsMinimumDistance = 2 // cobra's default, which it sets only for the root
+	}
+	// The flags belong to the subcommands: ignore them here, so the unknown subcommand is reported.
+	cmd.FParseErrWhitelist.UnknownFlags = true
+	// Args runs before the root's PersistentPreRunE: no configuration is loaded for a typo, or
+	// for the help. pflag.ErrHelp makes cobra print the help and succeed.
+	cmd.Args = func(cmd *cobra.Command, args []string) error {
+		if len(args) == 0 {
+			return pflag.ErrHelp
+		}
+		return unknownSubcommand(cmd, args[0])
+	}
+	// Never reached: Args lets no call through. It makes the command runnable, so that Args runs.
+	cmd.RunE = func(cmd *cobra.Command, _ []string) error { return cmd.Help() }
+}
+
+// unknownSubcommand is the error for name, which is none of cmd's subcommands: it names what cmd
+// expects (the placeholder of its Use, e.g. entity), suggests close names and lists them all.
+func unknownSubcommand(cmd *cobra.Command, name string) error {
+	what := "command"
+	if f := strings.Fields(cmd.Use); len(f) > 1 {
+		what = strings.Trim(f[1], "<>[]")
+	}
+	var names []string
+	for _, sub := range cmd.Commands() {
+		if sub.IsAvailableCommand() {
+			names = append(names, sub.Name())
+		}
+	}
+	hint := ""
+	if s := cmd.SuggestionsFor(name); len(s) > 0 {
+		hint = fmt.Sprintf(" (did you mean %s?)", strings.Join(s, " or "))
+	}
+	return fmt.Errorf("unknown %s %q for %q%s; use one of: %s", what, name, cmd.CommandPath(), hint, strings.Join(names, ", "))
 }
 
 // Root returns the root command, with every command registered.
