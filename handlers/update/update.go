@@ -23,6 +23,8 @@ type Options struct {
 	Project string
 	// File holds the whole object: Core replaces the entity with it.
 	File string
+	// Object is the whole object itself, instead of File.
+	Object map[string]any
 	// Force also replaces a spec Core otherwise keeps; it requires the owner or an admin.
 	Force  bool
 	Output string
@@ -37,12 +39,12 @@ type Updater[D any] interface {
 // not empty.
 func Build[D any](o Options, id string) (D, error) {
 	var zero D
-	if o.File == "" {
-		return zero, errors.New("a file with the whole object is required: use -f")
-	}
-	m, err := input.ReadObject(o.File)
+	m, err := input.Object(o.File, o.Object)
 	if err != nil {
 		return zero, err
+	}
+	if m == nil {
+		return zero, errors.New("a file with the whole object is required: use -f")
 	}
 	if v, ok := m["id"]; ok && v != nil && v != id {
 		return zero, fmt.Errorf("the file is for id %v, not %s", v, id)

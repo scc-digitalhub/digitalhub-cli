@@ -34,7 +34,9 @@ type Options struct {
 	// prefixed with the runtime of the function or workflow. Only for Execute.
 	Task string
 	// File is a run definition: its name, metadata and spec are used. Only for Execute.
-	File   string
+	File string
+	// Object is the run definition itself, instead of File.
+	Object map[string]any
 	Output string
 }
 
@@ -59,11 +61,9 @@ func Execute[E, R models.WithBase](ctx context.Context, w io.Writer, executables
 		return err
 	}
 
-	def := map[string]any{}
-	if o.File != "" {
-		if def, err = input.ReadObject(o.File); err != nil {
-			return err
-		}
+	def, err := input.Object(o.File, o.Object)
+	if err != nil {
+		return err
 	}
 	spec, _ := def["spec"].(map[string]any)
 	if spec == nil {
