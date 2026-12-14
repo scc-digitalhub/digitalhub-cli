@@ -10,7 +10,7 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
 
 ## 1. Golden Architectural Rules (Read Before Taking Any Action)
 
-1. **CLI-First Execution (`dhcli` + Core JSON Schemas)**:
+1. **CLI-First Execution (`dhcli` + Core's schemas)**:
    - All host-side platform management, entity CRUD (`projects`, `functions`, `workflows`, `runs`, `dataitems`, `artifacts`, `models`), S3 file transfers (`upload`, `download`), task execution (`run`), log inspection (`log`), and service access (`services`, `port-forward`, `proxy`) **MUST be performed using `dhcli` and declarative YAML manifests**.
    - Use the Python SDK (`import digitalhub as dh`) on the host **only** for the three CLI gap fallbacks documented in [`sdk-fallback.md`](<%DOCS%>/knowledge/sdk/sdk-fallback.md) (running a `workflow` pipeline, creating a `secret`, or attaching a `trigger`), or when the user explicitly asks for an interactive Jupyter Notebook (`.ipynb`).
 2. **Strict Separation Between CLI (`dhcli`) and In-Container Python SDK (`digitalhub`)**:
@@ -22,7 +22,8 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
    - **`dhcli upload` creates the entity when given a name**: `dhcli upload <artifact|dataitem|model> -p <project> -n <name> -f <path>` creates it with the entity's base kind (`artifact`, `dataitem`, `model`); pass `-k` for another kind (e.g. `-k table`). Adding files to a `READY` entity requires its id and `--add`.
    - **Never pass `-f` (`--follow`) to `dhcli log` or `dhcli metrics`** in an automated agent tool call—it blocks indefinitely.
    - **`dhcli log` shows one container at a time**: Without `-c`, it prints the first container (usually the init container) and lists all containers on stderr. Pass `-c <container-name>` (e.g. `c-<runtime>-<run-id>`) to read the main container.
-4. **Critical YAML Schema Rules (`digitalhub-core/schemas/specs/`)**:
+4. **Critical YAML Schema Rules (check with `dhcli schema`)**:
+   - **Read the schema before writing a manifest**: Core serves the schema of every kind it knows. `dhcli schema <entity>` lists the kinds (`dhcli schema function`); `dhcli schema run --of function:<kind>` lists the run kinds of a function kind; `dhcli schema <entity> <kind>` prints the fields, their types, required ones, defaults and allowed values (`dhcli schema function python`). The header's `Prefix` says where the fields go in the object (`spec`, `metadata` or `status`); `-o json` prints the JSON Schema itself.
    - **Nested `spec.source`**: In code-backed Functions (`python`, `dbt`, `openinference`, `guardrail`, `flower-*`) and Workflows (`hera`, `kfp`), source fields (`lang`, `handler`, `base64`, `source`, `init_function`) **MUST** be nested under `spec.source`.
    - **Base64 Encoding for Local Scripts**: Because `dhcli create` sends YAML directly to DigitalHub Core without reading local `.py` or `.sql` files from disk, always Base64-encode local files (`base64 -i handler.py | tr -d '\n'`) into `spec.source.base64`.
    - **Input Entity Format (`spec.inputs`)**: Inside `run.yaml`, reference input Dataitems, Artifacts, and Models using full `store://<project>/<entity-type>/<kind>/<name>:<uuid>` URIs.

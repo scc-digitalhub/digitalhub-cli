@@ -23,7 +23,7 @@ Whenever a Run fails or stalls:
 dhcli get runs <run-id> -p <project> -o json | jq 'del(.status.k8s)'
 ```
 Identify the failure phase:
-- Failed immediately before pod creation → **Schema / Task / Entity Reference Error**.
+- Failed immediately before pod creation → **Schema / Task / Entity Reference Error**. Check the spec against Core's schema of its kind: `dhcli schema function <function-kind>`, `dhcli schema run <run-kind>` (e.g. `python+job:run`).
 - Stuck in `READY` or failed during startup (`ImagePullBackOff`, `OOMKilled`) → **K8s Resource / Image Error**.
 - Container ran and exited non-zero → **Application / Python Handler / Build Error**.
 

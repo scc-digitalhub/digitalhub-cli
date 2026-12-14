@@ -77,6 +77,7 @@ the global `--env` (`-e`) flag selects another registered one.
 | `metrics [entity]` | project, run | The resources the instance, a project or a run uses. `-f` refreshes every `--interval` (15s). |
 | `upload <entity> [id]` | artifact, dataitem, model | Upload a file or folder (`-f`) into an entity, or into a new one named with `-n`. Core assigns the path when there is none; the entity ends `READY`, or `ERROR` with the cause. `--add` adds files to the folder of an entity, also when `READY`; `--overwrite` replaces files that exist. |
 | `download <entity> [id]` | artifact, dataitem, model | Download the files of an entity, by id or the latest version by name, to `-d` (by default, here). `--overwrite` replaces local files. |
+| `schema <entity> [kind]` | all, and any entity Core has schemas for (`metadata`, `status`, ...) | Without a kind, list the kinds Core has a schema for; `--of <entity>:<kind>` keeps the kinds of a parent (`schema run --of function:python`). With a kind, print the schema: a header (schema, prefix of its fields in an object: `spec`, `metadata` or `status`, parents, title, description) and a row per field with its type, whether it is required, default, allowed values and title. `-o json` or `-o yaml` prints the JSON Schema itself. |
 
 Commands on entities inside a project take `-p, --project`, or the project in the
 `PROJECT_NAME` environment variable. `-o, --out` selects the output: `short` (default),

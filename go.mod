@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/go-stomp/stomp/v3 v3.2.1
+	github.com/google/jsonschema-go v0.4.4
 	github.com/gorilla/websocket v1.5.3
 	gopkg.in/ini.v1 v1.68.0
 )
@@ -15,7 +16,6 @@ require (
 	github.com/charmbracelet/x/windows v0.2.2 // indirect
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
-	github.com/google/go-cmp v0.7.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/sync v0.25.0 // indirect
@@ -54,7 +54,7 @@ require (
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/sagikazarmark/locafero v0.12.0 // indirect
-	github.com/scc-digitalhub/digitalhub-cli-sdk v0.5.0
+	github.com/scc-digitalhub/digitalhub-cli-sdk v0.6.0
 	github.com/spf13/afero v1.15.0 // indirect
 	github.com/spf13/cast v1.10.0 // indirect
 	github.com/spf13/cobra v1.10.2

@@ -770,6 +770,13 @@ aliases: workflows
   -p, --project string   project (default $PROJECT_NAME)
   -t, --task string      task to run: its kind (python+job) or only its action (job)
 
+## dhcli schema
+dhcli schema <entity> [kind] [flags]
+List the kinds of an entity, or print the schema of one kind
+aliases: schemas
+      --of string    only the kinds of this parent, as <entity>:<kind> (e.g. function:python)
+  -o, --out string   output format (short, json, yaml)
+
 ## dhcli services
 dhcli services [flags]
 List the services: runs with action serve, RUNNING unless --state is given
