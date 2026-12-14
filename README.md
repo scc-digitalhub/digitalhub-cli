@@ -186,7 +186,8 @@ serve run of a function (`-f, --function`); the run picked is printed.
 | `list-env` | List the registered environments. |
 | `config` | Print the environment's configuration, without secrets; `-p, --provider` filters by provider (`dhcore`, `s3`, `trino`, ...). |
 | `credentials` | Print the environment's credentials, renewed when needed; `-p, --provider` filters by provider. **The output contains secrets.** |
-| `init [path]` | Initialize a Python virtual environment (at `path`, default `.venv`), write `.env`, install agent templates and write a local `.dhcore.ini`, in that order. `--venv`, `--env-file`, `--agent` and `--config` select steps; `--pre` includes pre-release packages; `--overwrite` updates without asking; `--skip-gitignore` leaves `.gitignore` alone. |
+| `init [path]` | Initialize a Python virtual environment (at `path`, default `.venv`), write `.env`, install agent templates and write a local `.dhcore.ini`, in that order. `--venv`, `--env-file`, `--agent` and `--config` select steps; `--mcp` installs the agent templates for the MCP server and registers it in `.mcp.json`; `--pre` includes pre-release packages; `--overwrite` updates without asking; `--skip-gitignore` leaves `.gitignore` alone. |
+| `mcp` | Serve the environment to agents such as Claude Code over the Model Context Protocol. Read-only unless started with `--allow-write`. See [Using dhcli from an agent (MCP)](#using-dhcli-from-an-agent-mcp). |
 
 Root flags `-v, --verbose` enable verbose output. `--debug` logs each HTTP
 request's method, URL path and response status, without headers, query strings
@@ -252,11 +253,115 @@ outside the current directory cannot be ignored by this `.gitignore` and is repo
 handling. If a step fails, `.gitignore` is not updated. Use `--skip-gitignore` to leave it
 untouched. Ignore rules do not remove files already tracked by Git.
 
+### Agent workspace for the MCP server
+
+For an agent that works through the [MCP server](#using-dhcli-from-an-agent-mcp) instead
+of a shell, install the MCP edition of the templates:
+
+```sh
+dhcli init --agent --mcp
+```
+
+```text
+digitalhub-cli/templates/mcp/       User's working repository/
+  AGENTS.md                          AGENTS.md
+  CLAUDE.md                          CLAUDE.md
+  skills/dh-*/SKILL.md                .agents/skills/dh-*/SKILL.md and .claude/skills/dh-*/SKILL.md
+                                     .mcp.json
+```
+
+It also registers the server for the selected environment in `.mcp.json`, read-only, keeping the
+other servers of the file; a `dhcli` server registered differently is replaced only with
+`--overwrite`. To let the agent create, change and run things, add `"--allow-write"` to its `args`.
+
+The MCP router keeps the platform rules and translates every `dhcli` command of the knowledge
+pages into its tool call; it lists what the tools do not cover (logging in, values of secrets,
+port-forwarding) and what to do instead. The templates are always the ones built into dhcli, so
+they match the tools of its server: run the command again with `--overwrite` after an upgrade, which
+also resets the `args` of the server.
+`--mcp` requires the agent step.
+
 Maintain the router and skills in [`templates/`](templates/); `go:embed` includes them in every
 CLI build and release without external asset files. Publish release-specific knowledge under
 `knowledge/` on the corresponding [`scc-digitalhub/docs`](https://github.com/scc-digitalhub/docs)
 branch. Do not copy templates back into the docs repository. Run `go vet ./...` and
 `go build ./...` before release.
+
+## Using dhcli from an agent (MCP)
+
+`dhcli mcp` starts a [Model Context Protocol](https://modelcontextprotocol.io) server over
+stdio, so agents such as Claude Code can work with the platform directly, with your registered
+environments and credentials. The tools call the same code as the commands, with the same
+rules. The server is bound to one environment for its whole life: the one given with `-e`, or
+the current environment.
+
+| Tool | What it does, as the command | Offered |
+| --- | --- | --- |
+| `get_entity` | `get`: one entity by key or id, or its latest version by name. Of its status only `state` and `message`, unless `full` is set. | always |
+| `list_entities` | `list`: summaries, last updated first, of the latest versions or of every version of a name; filtered by kind, state, and for runs, tasks, triggers and container images by their own filters. One page per call (`size` 50, up to 200), with `next_page`. | always |
+| `get_run_logs` | `log`: the last lines of a run's log (`tail`, 200 by default), from the container running the code unless `container` is given. | always |
+| `get_resource_metrics` | `metrics`: resource use of the instance, a project or a run, summarized per metric; `full` adds every data point. | always |
+| `wait_run` | `wait run`: wait until a run is done and return its outcome: state, message, outputs, service, steps of a pipeline and the end of its log. Up to 45 seconds per call (`timeout_seconds`), then `done` is false: call it again. | always |
+| `create_entity` | `create`: an entity from its definition, or a project from a name. The code of a function or workflow is read from local files. | `--allow-write` |
+| `update_entity` | `update`: replace an entity with a complete definition, keeping its status. | `--allow-write` |
+| `delete_entity` | `delete`: an entity by key or id, or **every version** by name, waiting until Core has removed it. Deleting a project deletes everything in it. | `--allow-write` |
+| `run_function`, `run_workflow` | `run function`, `run workflow`: run a task, by kind (`python+job`) or action (`job`); return the run, or with `wait` its outcome. | `--allow-write` |
+| `stop_run`, `resume_run` | `stop`, `resume`. | `--allow-write` |
+| `start_trigger`, `stop_trigger` | `run trigger`, `stop trigger`. | `--allow-write` |
+| `upload_files` | `upload`: a local file or folder into a new artifact, data item or model (with a kind), into one in the `CREATED` state, or added to one's folder (`add`, `overwrite`). | `--allow-write` |
+| `download_files` | `download`: an entity's files into a local folder; fails when one exists, unless `overwrite`. | `--allow-write` |
+
+A tool about one entity takes its `key` (`store://...`), or its type, `project` and `id` or `name`.
+The default project (`PROJECT_NAME`) is never used. No tool returns or takes the value of a
+secret; with `--allow-write`, though, an agent can run code that is given secrets and prints them.
+`events`, `services`, `proxy` and `port-forward` have no tool.
+
+Local files are read and written only below the folders given with `--dir` (repeat it for more), by
+default the folder the server starts in. A client that starts it in the root, the home folder or one
+above it, as desktop applications do, must pass `--dir`. Paths are absolute, links that lead out are
+not followed. Files known to hold credentials are never uploaded, and a download never writes hidden
+files (`.claude`, `.mcp.json`, `.vscode`, ...) or instructions of agents (`AGENTS.md`, `CLAUDE.md`, ...).
+
+### Claude Code
+
+In a project, `dhcli init --agent --mcp` registers the server in `.mcp.json`. To register it by hand,
+everything after `--` is passed to dhcli:
+
+```sh
+claude mcp add dhcli -- dhcli mcp -e <environment>
+```
+
+`--scope` chooses where it is available: `local` (the default: you, in this directory),
+`project` (shared through `.mcp.json`) or `user` (you, everywhere). Pass `--env
+DH_CONFIG=/path/to/.dhcore.ini` before `dhcli` for a fixed configuration file. `/mcp` in a
+session shows whether the server is connected and its tools.
+
+Without `--allow-write` only the read tools are offered. Claude Code asks before every tool
+call that is not pre-approved; pre-approve only the read tools, for example in
+`.claude/settings.json`:
+
+```json
+{ "permissions": { "allow": ["mcp__dhcli__get_entity", "mcp__dhcli__list_entities", "mcp__dhcli__get_run_logs", "mcp__dhcli__get_resource_metrics", "mcp__dhcli__wait_run"] } }
+```
+
+### Configuration and credentials
+
+- Like every command, the server reads `DH_CONFIG`, else a `.dhcore.ini` in its working
+  directory, else `~/.dhcore.ini`; pass `-e` explicitly.
+- On start it writes one line to stderr naming the environment, endpoint, configuration file
+  and mode; stdout carries only the protocol.
+- Before every call it adopts the credentials other dhcli processes stored and renews an
+  expiring token. When a new login is needed the error says so: run `dhcli login -e
+  <environment>`, and the next call uses it without restarting the agent.
+- **`--trace` writes credentials and full payloads to stderr, which MCP clients may keep in
+  their logs.** Use `--debug` to troubleshoot.
+
+Other clients that start stdio servers take the same command, usually with the full path to
+`dhcli` (see `which dhcli`), e.g. in Claude Desktop's `claude_desktop_config.json`:
+
+```json
+{ "mcpServers": { "dhcli": { "command": "/usr/local/bin/dhcli", "args": ["mcp", "-e", "<environment>"] } } }
+```
 
 ## Development
 
