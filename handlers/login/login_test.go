@@ -208,3 +208,32 @@ func TestBrowserLoginTimeout(t *testing.T) {
 		t.Fatalf("got error %v, want a timeout", err)
 	}
 }
+
+// A config fetched before Core published its client id is refreshed when a login needs it, even
+// when it is not yet outdated.
+func TestPasswordLoginRefreshesMissingClientID(t *testing.T) {
+	stub, path := environment(t, http.StatusOK, `{"access_token":"at","refresh_token":"rt"}`)
+	viper.Set("dhcore_client_id", "")
+	stub.Handle("GET", "/.well-known/configuration", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"dhcore_api_level":"10","dhcore_client_id":"cli"}`))
+	})
+	stub.Handle("GET", "/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"token_endpoint":%q,"grant_types_supported":["password"]}`, stub.URL+"/auth/token")
+	})
+
+	if err := RunPassword("admin", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	if got := viper.GetString("dhcore_access_token"); got != "at" {
+		t.Errorf("access token %q", got)
+	}
+	cfg, err := ini.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Section("test").Key("dhcore_client_id").String(); got != "cli" {
+		t.Errorf("persisted client id %q", got)
+	}
+}

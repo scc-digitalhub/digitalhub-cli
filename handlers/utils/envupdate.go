@@ -6,6 +6,7 @@ package utils
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"dhcli/keys"
@@ -62,6 +63,34 @@ func CheckUpdateEnvironment() {
 	logger.Step(fmt.Sprintf("Fresh: age %s < TTL %s.", age, ttl))
 }
 
+// refreshedThisRun is set once the environment has been fetched from its well-known endpoints
+// in this process, so that EnsureEnvironmentKeys does not fetch it twice.
+var refreshedThisRun bool
+
+// EnsureEnvironmentKeys refreshes the environment from its well-known endpoints when any of the
+// required keys is empty, however fresh the config is, unless it was already refreshed in this
+// process. A config fetched before Core published a key would otherwise keep lacking it until
+// the TTL ran out. It returns the keys still empty afterwards.
+func EnsureEnvironmentKeys(required ...string) []string {
+	missing := missingKeys(required)
+	if len(missing) == 0 || refreshedThisRun {
+		return missing
+	}
+	logger.Info(fmt.Sprintf("Config lacks %s: refreshing the environment.", strings.Join(missing, ", ")))
+	updateEnvironment()
+	return missingKeys(required)
+}
+
+func missingKeys(required []string) []string {
+	var missing []string
+	for _, k := range required {
+		if viper.GetString(k) == "" {
+			missing = append(missing, k)
+		}
+	}
+	return missing
+}
+
 // Fetch well-known, update Viper, bump timestamp, persist allowlisted keys.
 func updateEnvironment() {
 	logger.Info("Updating environment…")
@@ -70,6 +99,7 @@ func updateEnvironment() {
 		logger.Warn("Skip: dhcore_endpoint is empty.")
 		return
 	}
+	refreshedThisRun = true
 
 	var additionalKeys []string
 

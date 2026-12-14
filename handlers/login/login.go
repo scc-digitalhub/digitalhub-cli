@@ -189,15 +189,11 @@ func RunPassword(username, password string) error {
 // requestToken posts form, with the environment's client id, to its token endpoint and returns
 // the response body.
 func requestToken(form url.Values) ([]byte, error) {
+	if missing := utils.EnsureEnvironmentKeys(keys.OAuth2TokenEndpoint, keys.DhCoreClientId); len(missing) > 0 {
+		return nil, fmt.Errorf("%s not configured by the environment", strings.Join(missing, ", "))
+	}
 	tokenURL := viper.GetString(keys.OAuth2TokenEndpoint)
-	if tokenURL == "" {
-		return nil, fmt.Errorf("oauth2_token_endpoint not configured")
-	}
-	clientID := viper.GetString(keys.DhCoreClientId)
-	if clientID == "" {
-		return nil, fmt.Errorf("dhcore_client_id not configured")
-	}
-	form.Set("client_id", clientID)
+	form.Set("client_id", viper.GetString(keys.DhCoreClientId))
 
 	client := utils.GetDebugHTTPClient()
 	if client == nil {
@@ -451,6 +447,9 @@ func exchangeAuthCode(verifier, redirectURI, code string) ([]byte, error) {
 // AUTH URL BUILDER
 // ==========================
 func buildAuthURL(chal, state, redirectURI string) (string, error) {
+	if missing := utils.EnsureEnvironmentKeys(keys.OAuth2AuthorizationEndpoint, keys.DhCoreClientId); len(missing) > 0 {
+		return "", fmt.Errorf("%s not configured by the environment", strings.Join(missing, ", "))
+	}
 	scope := strings.Join(discoveredScopes(), " ")
 
 	v := url.Values{
@@ -463,9 +462,6 @@ func buildAuthURL(chal, state, redirectURI string) (string, error) {
 	}
 
 	base := viper.GetString(keys.OAuth2AuthorizationEndpoint)
-	if base == "" {
-		return "", fmt.Errorf("authorization_endpoint missing")
-	}
 
 	return base + "?" + v.Encode() + "&scope=" + url.QueryEscape(scope), nil
 }

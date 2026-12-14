@@ -168,6 +168,7 @@ func DoRefresh() error {
 		return fmt.Errorf("session expired and no refresh token available – please log in again")
 	}
 
+	EnsureEnvironmentKeys(keys.OAuth2TokenEndpoint, keys.DhCoreClientId)
 	tokenURL := viper.GetString(keys.OAuth2TokenEndpoint)
 	if tokenURL == "" {
 		return fmt.Errorf("oauth2_token_endpoint not configured – please log in again")
