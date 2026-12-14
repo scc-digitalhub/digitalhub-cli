@@ -31,7 +31,8 @@ import (
 
 // Options are the flags every events command takes.
 type Options struct {
-	// Project keeps only the events of entities in this project.
+	// Project is the project whose events to stream: Core notifies each project on its own
+	// channels, and lets subscribe only to the projects the user can access.
 	Project string
 	// Name keeps only the events of entities with this name.
 	Name   string
@@ -43,9 +44,12 @@ type event struct {
 	Record json.RawMessage `json:"record"`
 }
 
-// Run subscribes to the notifications of the entities at resource, or of the one with id, and
-// prints each entity as D until interrupted; progress messages go to errw.
+// Run subscribes to the notifications of the entities at resource in o.Project, or of the one
+// with id, and prints each entity as D until interrupted; progress messages go to errw.
 func Run[D models.WithBase](ctx context.Context, env *environment.Env, w, errw io.Writer, resource, id string, o Options) error {
+	if o.Project == "" {
+		return errors.New("no project given: pass --project or set $" + environment.ProjectVariable)
+	}
 	f, err := output.ParseFormat(o.Output)
 	if err != nil {
 		return err
@@ -54,10 +58,7 @@ func Run[D models.WithBase](ctx context.Context, env *environment.Env, w, errw i
 	if err != nil {
 		return fmt.Errorf("could not derive the WebSocket URL from %q: %w", env.Endpoint(), err)
 	}
-	destination := "/notifications/" + resource
-	if id != "" {
-		destination += "/" + id
-	}
+	destination := Destination(o.Project, resource, id)
 
 	wsConn, _, err := websocket.DefaultDialer.DialContext(ctx, wsURL, http.Header{})
 	if err != nil {
@@ -97,8 +98,12 @@ func Run[D models.WithBase](ctx context.Context, env *environment.Env, w, errw i
 
 	for msg := range sub.C {
 		if msg.Err != nil {
-			// Normal on shutdown.
-			return nil
+			if ctx.Err() != nil {
+				// Interrupted: closing the WebSocket ends the stream.
+				return nil
+			}
+			// Core refused the subscription, or closed the session (e.g. its credentials expired).
+			return fmt.Errorf("the events stream of %q was closed: %w", destination, msg.Err)
 		}
 		var ev event
 		if err := json.Unmarshal(msg.Body, &ev); err != nil {
@@ -124,14 +129,18 @@ func Run[D models.WithBase](ctx context.Context, env *environment.Env, w, errw i
 	return nil
 }
 
+// Destination is Core's channel for the entities at resource in project, or for the one with id:
+// /notifications/{project}/{resource}[/{id}].
+func Destination(project, resource, id string) string {
+	destination := "/notifications/" + project + "/" + resource
+	if id != "" {
+		destination += "/" + id
+	}
+	return destination
+}
+
 func matches(d models.WithBase, o Options) bool {
-	if o.Name != "" && d.GetName() != o.Name {
-		return false
-	}
-	if o.Project != "" && d.GetProject() != o.Project && output.Meta(d, "project") != o.Project {
-		return false
-	}
-	return true
+	return o.Name == "" || d.GetName() == o.Name
 }
 
 func printEvent(w io.Writer, f output.Format, d models.WithBase) error {

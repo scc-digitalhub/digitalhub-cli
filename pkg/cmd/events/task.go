@@ -32,7 +32,7 @@ func taskCmd() *cobra.Command {
 			return task.Events(cmd.Context(), env, cmd.OutOrStdout(), cmd.ErrOrStderr(), arg(args), o)
 		},
 	}
-	cmd.Flags().StringVarP(&o.Project, "project", "p", os.Getenv(environment.ProjectVariable), "keep only the events of this project (default $PROJECT_NAME)")
+	cmd.Flags().StringVarP(&o.Project, "project", "p", os.Getenv(environment.ProjectVariable), "project whose events to stream (default $PROJECT_NAME)")
 	bindFlags(cmd, &o)
 	return cmd
 }

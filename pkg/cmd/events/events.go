@@ -23,8 +23,9 @@ func Command() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "events <entity>",
 		Short: "Stream the changes of entities, as Core notifies them",
-		Long: `Connect to Core's notifications and print every change of the entities of a type, or of
-one entity when its id is given, until interrupted (Ctrl+C).`,
+		Long: `Connect to Core's notifications and print every change of the entities of a type in a
+project, or of one entity when its id is given, until interrupted (Ctrl+C). Core notifies each
+project on its own channels, and only to users who can access the project.`,
 	}
 	for _, sub := range subcommands {
 		cmd.AddCommand(sub())
