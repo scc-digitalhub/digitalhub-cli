@@ -693,10 +693,11 @@ List the environments
 ## dhcli log
 dhcli log <id> [flags]
 Print the log of a run
-  -c, --container string      container whose log to print (default: the first one)
+  -c, --container string      container whose log to print (default: the one running the function's code)
   -f, --follow[=true|false]   keep printing what is new, until interrupted
       --interval duration     with --follow, how often to read the log (default 5s)
   -p, --project string        project (default $PROJECT_NAME)
+      --tail int              print only the last lines, as many as this (default: all)
 
 ## dhcli login
 dhcli login [flags]
