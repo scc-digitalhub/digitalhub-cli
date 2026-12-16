@@ -67,7 +67,7 @@ the global `--env` (`-e`) flag selects another registered one.
 | Command | Entities | Description |
 | --- | --- | --- |
 | `create <entity>` | all | Create from a YAML or JSON file (`-f`) or from flags (`-n`, `-k`, `--description`, `--labels`); flags override the file. `-r` drops the file's id so that Core assigns one. `create project [name]` takes the name as argument. |
-| `get <entity> [id]` | all | Print one by id or, for versioned entities, its latest version by name (`-n`). |
+| `get <entity> [id]` | all | Print one by id or, for versioned entities, its latest version by name (`-n`). A flag prints one of its extra data instead (see below). |
 | `list <entity>` | all | List, filtered by `-n`, `-k`, `-s` (state) and per-entity filters, e.g. `list run --function`, `--task`, `--action`. Versioned entities show the latest versions; `-n` lists every version of a name. |
 | `update <entity> <id>` | all | Replace with the whole object in a file (`-f`). `--force` also replaces the spec. |
 | `delete <entity> [id]` | all | Delete by id or, for versioned entities, every version of a name (`-n`). Asks for confirmation unless `-y`. Deleting a project deletes what it contains. Core deletes in the background (state `DELETING`): the command waits until the entity is gone, or fails with its `ERROR` message; `--timeout` limits the wait and Ctrl-C stops it, the deletion continues in both cases. `--wait=false` returns once the deletion has started. |
@@ -82,6 +82,23 @@ the global `--env` (`-e`) flag selects another registered one.
 Commands on entities inside a project take `-p, --project`, or the project in the
 `PROJECT_NAME` environment variable. `-o, --out` selects the output: `short` (default),
 `json` or `yaml`.
+
+`get` prints, instead of the entity, one of the extra data Core keeps for it (one flag at a time;
+`-o json` and `-o yaml` print what Core returns):
+
+| Flag | Entities | Prints |
+| --- | --- | --- |
+| `--relationships` | all but task, secret and extension | Its relationships: type (`produced_by`, `consumes`, `run_of`, `step_of`), source and destination keys. |
+| `--metrics` | run, model | The metrics logged for it, one row per metric: last value and number of values. |
+| `--resource-metrics` | run | The resources it uses, as `metrics run`. |
+| `--extensions` | project, artifact, dataitem, model, function, workflow, run, containerimage | Its extensions. |
+| `--files-info` | artifact, dataitem, model, extension | The info of its files: path, size, content type, last modified. |
+| `--labels` | all but task, secret and extension | Its labels (`metadata.labels`), one per line. |
+
+```sh
+dhcli get run <run-id> --relationships -p my-project
+dhcli get model -n my-model --metrics -o json -p my-project
+```
 
 Extensions are created and listed through the project or entity they extend, and read,
 updated and deleted by id:

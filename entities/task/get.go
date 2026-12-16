@@ -18,5 +18,5 @@ func Get(ctx context.Context, env *environment.Env, w io.Writer, id string, o ge
 	if err != nil {
 		return err
 	}
-	return get.Run(ctx, w, New(env.Core(), project), id, o)
+	return get.Run(ctx, w, New(env.Core(), project), get.Services{}, id, o)
 }

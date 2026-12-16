@@ -106,4 +106,9 @@ dhcli get functions -p <project> -n <function-name> -o json
    dhcli log <run-id> -p <project> -c <main-container-name>   # e.g. c-<runtime>-<run-id>
    ```
    If the main container shows no output, Python stdout was not flushed: add `PYTHONUNBUFFERED=1` to `spec.envs` (see `dh-troubleshoot-run`).
-3. If `status.state` is `ERROR`, inspect the traceback, fix `handler.py`, apply the Image Reuse optimization, create a new function version, and re-run.
+3. Once the run completes, check what it produced and logged:
+   ```bash
+   dhcli get runs <run-id> -p <project> --relationships   # produced_by: artifacts, dataitems, models
+   dhcli get runs <run-id> -p <project> --metrics -o json  # metrics logged by the handler
+   ```
+4. If `status.state` is `ERROR`, inspect the traceback, fix `handler.py`, apply the Image Reuse optimization, create a new function version, and re-run.

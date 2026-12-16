@@ -421,30 +421,42 @@ Print an entity
 dhcli get artifact [id] [flags]
 Print an artifact by id, or its latest version by name
 aliases: artifacts
+      --extensions       print the extensions of the entity instead of the entity
+      --files-info       print the info of the entity's files instead of the entity
+      --labels           print the labels of the entity instead of the entity
   -n, --name string      get the latest version with this name, instead of an id
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
+      --relationships    print the relationships of the entity instead of the entity
 
 ## dhcli get containerimage
 dhcli get containerimage [id] [flags]
 Print a container image by id, or its latest version by name
 aliases: containerimages
+      --extensions       print the extensions of the entity instead of the entity
+      --labels           print the labels of the entity instead of the entity
   -n, --name string      get the latest version with this name, instead of an id
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
+      --relationships    print the relationships of the entity instead of the entity
 
 ## dhcli get dataitem
 dhcli get dataitem [id] [flags]
 Print a data item by id, or its latest version by name
 aliases: dataitems
+      --extensions       print the extensions of the entity instead of the entity
+      --files-info       print the info of the entity's files instead of the entity
+      --labels           print the labels of the entity instead of the entity
   -n, --name string      get the latest version with this name, instead of an id
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
+      --relationships    print the relationships of the entity instead of the entity
 
 ## dhcli get extension
 dhcli get extension <id> [flags]
 Print an extension by id
 aliases: extensions
+      --files-info       print the info of the entity's files instead of the entity
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
 
@@ -452,30 +464,46 @@ aliases: extensions
 dhcli get function [id] [flags]
 Print a function by id, or its latest version by name
 aliases: functions
+      --extensions       print the extensions of the entity instead of the entity
+      --labels           print the labels of the entity instead of the entity
   -n, --name string      get the latest version with this name, instead of an id
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
+      --relationships    print the relationships of the entity instead of the entity
 
 ## dhcli get model
 dhcli get model [id] [flags]
 Print a model by id, or its latest version by name
 aliases: models
+      --extensions       print the extensions of the entity instead of the entity
+      --files-info       print the info of the entity's files instead of the entity
+      --labels           print the labels of the entity instead of the entity
+      --metrics          print the metrics logged for the entity instead of the entity
   -n, --name string      get the latest version with this name, instead of an id
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
+      --relationships    print the relationships of the entity instead of the entity
 
 ## dhcli get project
 dhcli get project <name> [flags]
 Print a project
 aliases: projects
-  -o, --out string   output format (short, json, yaml)
+      --extensions      print the extensions of the entity instead of the entity
+      --labels          print the labels of the entity instead of the entity
+  -o, --out string      output format (short, json, yaml)
+      --relationships   print the relationships of the entity instead of the entity
 
 ## dhcli get run
 dhcli get run <id> [flags]
 Print a run by id
 aliases: runs
-  -o, --out string       output format (short, json, yaml)
-  -p, --project string   project (default $PROJECT_NAME)
+      --extensions         print the extensions of the entity instead of the entity
+      --labels             print the labels of the entity instead of the entity
+      --metrics            print the metrics logged for the entity instead of the entity
+  -o, --out string         output format (short, json, yaml)
+  -p, --project string     project (default $PROJECT_NAME)
+      --relationships      print the relationships of the entity instead of the entity
+      --resource-metrics   print the resource usage (CPU, memory...) instead of the entity
 
 ## dhcli get secret
 dhcli get secret [name|id] [flags]
@@ -497,17 +525,22 @@ aliases: tasks
 dhcli get trigger [id] [flags]
 Print a trigger by id, or its latest version by name
 aliases: triggers
+      --labels           print the labels of the entity instead of the entity
   -n, --name string      get the latest version with this name, instead of an id
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
+      --relationships    print the relationships of the entity instead of the entity
 
 ## dhcli get workflow
 dhcli get workflow [id] [flags]
 Print a workflow by id, or its latest version by name
 aliases: workflows
+      --extensions       print the extensions of the entity instead of the entity
+      --labels           print the labels of the entity instead of the entity
   -n, --name string      get the latest version with this name, instead of an id
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
+      --relationships    print the relationships of the entity instead of the entity
 
 ## dhcli init
 dhcli init [path] [flags]

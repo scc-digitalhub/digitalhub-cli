@@ -30,6 +30,6 @@ func triggerCmd() *cobra.Command {
 			return trigger.Get(cmd.Context(), env, cmd.OutOrStdout(), arg(args), o)
 		},
 	}
-	bindFlags(cmd, &o, true, true)
+	bindFlags(cmd, &o, true, true, handler.Relationships, handler.Labels)
 	return cmd
 }

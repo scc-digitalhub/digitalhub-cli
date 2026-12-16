@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package get is what `dhcli get <entity>` does for any entity: find one by id, or the latest
-// version by name, and print it.
+// version by name, and print it, or print one of its extra data instead (see Extra).
 package get
 
 import (
@@ -22,6 +22,8 @@ type Options struct {
 	// Name finds the latest version with that name, instead of an id.
 	Name   string
 	Output string
+	// Extra prints this extra data of the entity instead of the entity; empty prints the entity.
+	Extra Extra
 }
 
 // Getter reads DTOs by id: an entity service.
@@ -53,14 +55,24 @@ func Find[D any](ctx context.Context, svc Getter[D], id, name string) (D, error)
 }
 
 // Run finds the DTO and prints it.
-func Run[D models.WithBase](ctx context.Context, w io.Writer, svc Getter[D], id string, o Options) error {
+func Run[D models.WithBase](ctx context.Context, w io.Writer, svc Getter[D], x Services, id string, o Options) error {
 	f, err := output.ParseFormat(o.Output)
 	if err != nil {
 		return err
 	}
+	if o.Extra != "" && o.Extra != Labels && id != "" && o.Name == "" {
+		// Core checks the entity exists, no need to read it first.
+		return x.write(ctx, w, f, o.Extra, id)
+	}
 	d, err := Find(ctx, svc, id, o.Name)
 	if err != nil {
 		return err
+	}
+	if o.Extra == Labels {
+		return writeLabels(w, f, d)
+	}
+	if o.Extra != "" {
+		return x.write(ctx, w, f, o.Extra, d.GetID())
 	}
 	return output.Write(w, f, d, func(w io.Writer) error { return output.Describe(w, d) })
 }

@@ -30,6 +30,6 @@ func artifactCmd() *cobra.Command {
 			return artifact.Get(cmd.Context(), env, cmd.OutOrStdout(), arg(args), o)
 		},
 	}
-	bindFlags(cmd, &o, true, true)
+	bindFlags(cmd, &o, true, true, handler.Relationships, handler.Extensions, handler.FilesInfo, handler.Labels)
 	return cmd
 }

@@ -10,6 +10,10 @@ import (
 
 	"dhcli/environment"
 	"dhcli/handlers/get"
+
+	"github.com/scc-digitalhub/digitalhub-cli-sdk/sdk/core"
+	"github.com/scc-digitalhub/digitalhub-cli-sdk/sdk/services/extensions"
+	"github.com/scc-digitalhub/digitalhub-cli-sdk/sdk/services/relationships"
 )
 
 // Get prints a function: `dhcli get function`.
@@ -18,5 +22,9 @@ func Get(ctx context.Context, env *environment.Env, w io.Writer, id string, o ge
 	if err != nil {
 		return err
 	}
-	return get.Run(ctx, w, New(env.Core(), project), id, o)
+	c, base := env.Core(), core.ContextPath(project, Resource)
+	return get.Run(ctx, w, New(c, project), get.Services{
+		Relationships: relationships.New(c, base),
+		Extensions:    extensions.New(c, base),
+	}, id, o)
 }
