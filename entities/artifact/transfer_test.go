@@ -178,7 +178,7 @@ func TestUploadInsideRunRelatesToIt(t *testing.T) {
 	created := stub.Objects(base)[0]
 	rels := created["metadata"].(map[string]any)["relationships"].([]any)
 	rel := rels[0].(map[string]any)
-	if rel["type"] != "produced_by" || rel["dest"] != "python+job:run://p1/r:id1" {
+	if rel["type"] != "produced_by" || rel["dest"] != "store://p1/run/python+job:run/r:id1" {
 		t.Errorf("relationships %v", rels)
 	}
 }

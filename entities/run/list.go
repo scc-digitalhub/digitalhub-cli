@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net/url"
 	"strings"
 
 	"dhcli/environment"
@@ -26,16 +25,16 @@ type ListFilter struct {
 
 // List prints the runs matching the filters: `dhcli list run`.
 func List(ctx context.Context, env *environment.Env, w io.Writer, o list.Options, filter ListFilter) error {
+	refs, err := References(ctx, env, &o, true, map[string]string{"task": filter.Task, "function": filter.Function, "workflow": filter.Workflow})
+	if err != nil {
+		return err
+	}
 	project, err := environment.Project(o.Project)
 	if err != nil {
 		return err
 	}
-	o.Filter = url.Values{
-		"task":     {filter.Task},
-		"function": {filter.Function},
-		"workflow": {filter.Workflow},
-		"action":   {filter.Action},
-	}
+	o.Filter = refs
+	o.Filter.Set("action", filter.Action)
 	header := []string{"NAME", "ID", "KIND", "FUNCTION", "UPDATED", "STATE"}
 	row := func(r Run) []string {
 		return []string{r.Name, r.ID, r.Kind, executable(r), output.Meta(r, "updated"), string(r.State())}

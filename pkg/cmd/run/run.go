@@ -10,6 +10,8 @@ import (
 	"dhcli/entities/function"
 	"dhcli/environment"
 	"dhcli/output"
+	"dhcli/pkg"
+	"dhcli/storekey"
 
 	handler "dhcli/handlers/run"
 
@@ -38,6 +40,15 @@ With a subcommand, run a function or a workflow, or start a trigger.`,
 			env, err := environment.Load()
 			if err != nil {
 				return err
+			}
+			if storekey.Is(id) {
+				k, err := pkg.UseKey(cmd, id, function.Entity)
+				if err != nil {
+					return err
+				}
+				if id = k.ID; id == "" {
+					o.Name = k.Name
+				}
 			}
 			o.Task = args[0]
 			return function.Run(cmd.Context(), env, cmd.OutOrStdout(), id, o)

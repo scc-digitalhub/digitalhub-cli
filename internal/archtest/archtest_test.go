@@ -22,6 +22,7 @@ var forbidden = map[string][]string{
 	"entities":    {"dhcli/pkg"},
 	"environment": {"dhcli/entities", "dhcli/pkg", "dhcli/output", "dhcli/input"},
 	"output":      {"dhcli/entities", "dhcli/pkg", "dhcli/handlers", "dhcli/environment", "dhcli/input"},
+	"storekey":    {"dhcli/"},
 	"input":       {"dhcli/entities", "dhcli/pkg", "dhcli/handlers", "dhcli/environment", "dhcli/output"},
 }
 
@@ -39,7 +40,7 @@ func TestDependencyDirection(t *testing.T) {
 			for _, imp := range f.Imports {
 				p, _ := strconv.Unquote(imp.Path.Value)
 				for _, prefix := range prefixes {
-					if p == prefix || strings.HasPrefix(p, prefix+"/") {
+					if p == prefix || strings.HasPrefix(p, strings.TrimSuffix(prefix, "/")+"/") {
 						rel, _ := filepath.Rel(root, path)
 						t.Errorf("%s imports %s: %s must not depend on %s", rel, p, dir, prefix)
 					}
