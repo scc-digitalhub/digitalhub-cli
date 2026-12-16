@@ -31,7 +31,7 @@ func containerimageCmd() *cobra.Command {
 			return containerimage.List(cmd.Context(), env, cmd.OutOrStdout(), o, filter)
 		},
 	}
-	bindFlags(cmd, &o, true, true)
+	bindFlags(cmd, &o)
 	cmd.Flags().StringVar(&filter.Image, "image", "", "filter by container image")
 	return cmd
 }

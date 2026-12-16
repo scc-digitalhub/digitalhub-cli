@@ -31,7 +31,8 @@ func Update(ctx context.Context, env *environment.Env, r io.Reader, w io.Writer,
 	if err != nil {
 		return err
 	}
-	if o.File == "" && !set {
+	object := o.File != "" || o.Object != nil
+	if !object && !set {
 		return errors.New("nothing to update: use -f for the object, or --value, --from-file or --value-stdin for the value")
 	}
 	c := New(env.Core(), project)
@@ -41,10 +42,13 @@ func Update(ctx context.Context, env *environment.Env, r io.Reader, w io.Writer,
 	}
 
 	message := "value updated"
-	if o.File != "" {
+	if object {
 		dto, err := update.Build[Secret](o, s.ID)
 		if err != nil {
 			return err
+		}
+		if o.KeepStatus {
+			dto.Status = s.Status
 		}
 		if s, err = c.Update(ctx, s.ID, dto, false); err != nil {
 			return err
@@ -55,7 +59,7 @@ func Update(ctx context.Context, env *environment.Env, r io.Reader, w io.Writer,
 		if err := c.SetValue(ctx, s.Name, value); err != nil {
 			return err
 		}
-		if o.File != "" {
+		if object {
 			message = "updated, with its value"
 		}
 	}

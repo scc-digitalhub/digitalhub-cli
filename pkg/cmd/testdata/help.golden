@@ -186,6 +186,7 @@ dhcli delete artifact [id] [flags]
 Delete an artifact by id, or every version with a name
 aliases: artifacts
   -n, --name string         delete every version with this name, instead of an id
+  -o, --out string          output format (short, json, yaml)
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -196,6 +197,7 @@ dhcli delete containerimage [id] [flags]
 Delete a container image by id, or every version with a name
 aliases: containerimages
   -n, --name string         delete every version with this name, instead of an id
+  -o, --out string          output format (short, json, yaml)
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -206,6 +208,7 @@ dhcli delete dataitem [id] [flags]
 Delete a data item by id, or every version with a name
 aliases: dataitems
   -n, --name string         delete every version with this name, instead of an id
+  -o, --out string          output format (short, json, yaml)
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -215,6 +218,7 @@ aliases: dataitems
 dhcli delete extension <id> [flags]
 Delete an extension by id
 aliases: extensions
+  -o, --out string          output format (short, json, yaml)
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -225,6 +229,7 @@ dhcli delete function [id] [flags]
 Delete a function by id, or every version with a name
 aliases: functions
   -n, --name string         delete every version with this name, instead of an id
+  -o, --out string          output format (short, json, yaml)
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -235,6 +240,7 @@ dhcli delete model [id] [flags]
 Delete a model by id, or every version with a name
 aliases: models
   -n, --name string         delete every version with this name, instead of an id
+  -o, --out string          output format (short, json, yaml)
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -244,6 +250,7 @@ aliases: models
 dhcli delete project <name> [flags]
 Delete a project and everything in it
 aliases: projects
+  -o, --out string          output format (short, json, yaml)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
   -y, --yes[=true|false]    do not ask for confirmation
@@ -252,6 +259,7 @@ aliases: projects
 dhcli delete run <id> [flags]
 Delete a run by id
 aliases: runs
+  -o, --out string          output format (short, json, yaml)
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -262,6 +270,7 @@ dhcli delete secret [name|id] [flags]
 Delete a secret and its value, by name or id
 aliases: secrets
   -n, --name string         delete the secret with this name (same as the argument)
+  -o, --out string          output format (short, json, yaml)
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -271,16 +280,17 @@ aliases: secrets
 dhcli delete task <id> [flags]
 Delete a task by id
 aliases: tasks
+  -o, --out string          output format (short, json, yaml)
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
   -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete trigger
-dhcli delete trigger [id] [flags]
-Delete a trigger by id, or every version with a name
+dhcli delete trigger <id> [flags]
+Delete a trigger by id
 aliases: triggers
-  -n, --name string         delete every version with this name, instead of an id
+  -o, --out string          output format (short, json, yaml)
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -291,6 +301,7 @@ dhcli delete workflow [id] [flags]
 Delete a workflow by id, or every version with a name
 aliases: workflows
   -n, --name string         delete every version with this name, instead of an id
+  -o, --out string          output format (short, json, yaml)
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -549,6 +560,7 @@ Initialize a virtual environment, .env, agent templates and local configuration
       --config[=true|false]           write the current environment to a local .dhcore.ini file
       --env-file[=true|false]         write configuration and credentials to a local .env file
       --environment string            registered environment to use (overrides --env)
+      --mcp[=true|false]              with the agent step, install the agent templates for the tools of the dhcli MCP server, and register the server in .mcp.json
       --overwrite[=true|false]        update an existing venv and initialization files without asking
       --pre[=true|false]              include pre-release versions when installing
       --skip-gitignore[=true|false]   do not create or update .gitignore
@@ -563,8 +575,10 @@ dhcli list artifact [flags]
 List artifacts
 aliases: artifacts
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      list every version with this name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -574,8 +588,10 @@ List container images
 aliases: containerimages
       --image string     filter by container image
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      list every version with this name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -584,8 +600,10 @@ dhcli list dataitem [flags]
 List data items
 aliases: dataitems
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      list every version with this name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -594,8 +612,10 @@ dhcli list extension <parent> <parent-id> [flags]
 List the extensions of a project or of an entity
 aliases: extensions
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      filter by name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -604,8 +624,10 @@ dhcli list function [flags]
 List functions
 aliases: functions
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      list every version with this name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -614,8 +636,10 @@ dhcli list model [flags]
 List models
 aliases: models
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      list every version with this name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -624,8 +648,10 @@ dhcli list project [flags]
 List projects
 aliases: projects
   -k, --kind string    filter by kind
+      --limit int      list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string    filter by name
   -o, --out string     output format (short, json, yaml)
+      --page int       with --limit: which group of that many entities to list, from 0
   -s, --state string   filter by state
 
 ## dhcli list run
@@ -635,8 +661,10 @@ aliases: runs
       --action string     filter by action, e.g. build, job, serve
       --function string   filter by function key
   -k, --kind string       filter by kind
+      --limit int         list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string       filter by name
   -o, --out string        output format (short, json, yaml)
+      --page int          with --limit: which group of that many entities to list, from 0
   -p, --project string    project (default $PROJECT_NAME)
   -s, --state string      filter by state
       --task string       filter by task key
@@ -647,8 +675,10 @@ dhcli list secret [flags]
 List secrets, without their values
 aliases: secrets
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      filter by name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -658,8 +688,10 @@ List tasks
 aliases: tasks
       --function string   filter by function key
   -k, --kind string       filter by kind
+      --limit int         list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string       filter by name
   -o, --out string        output format (short, json, yaml)
+      --page int          with --limit: which group of that many entities to list, from 0
   -p, --project string    project (default $PROJECT_NAME)
   -s, --state string      filter by state
       --workflow string   filter by workflow key
@@ -670,8 +702,10 @@ List triggers
 aliases: triggers
       --function string   filter by function key
   -k, --kind string       filter by kind
-  -n, --name string       list every version with this name
+      --limit int         list only the entities updated last, as many as this, the last first (default: all, oldest update first)
+  -n, --name string       filter by name
   -o, --out string        output format (short, json, yaml)
+      --page int          with --limit: which group of that many entities to list, from 0
   -p, --project string    project (default $PROJECT_NAME)
   -s, --state string      filter by state
       --task string       filter by task key
@@ -682,8 +716,10 @@ dhcli list workflow [flags]
 List workflows
 aliases: workflows
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      list every version with this name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -694,10 +730,11 @@ List the environments
 ## dhcli log
 dhcli log <id> [flags]
 Print the log of a run
-  -c, --container string      container whose log to print (default: the first one)
+  -c, --container string      container whose log to print (default: the one running the function's code)
   -f, --follow[=true|false]   keep printing what is new, until interrupted
       --interval duration     with --follow, how often to read the log (default 5s)
   -p, --project string        project (default $PROJECT_NAME)
+      --tail int              print only the last lines, as many as this (default: all)
 
 ## dhcli login
 dhcli login [flags]
@@ -705,6 +742,12 @@ Log in to the environment
       --password-stdin[=true|false]   read the password from standard input
       --pat string                    personal access token, to log in without a browser
   -u, --username string               username, to log in without a browser with a password
+
+## dhcli mcp
+dhcli mcp [flags]
+Serve the platform to agents over the Model Context Protocol
+      --allow-write[=true|false]   also offer the tools that change things: create, update and delete entities, run, stop and resume, upload and download files
+      --dir stringArray            folder the tools may read and write files in; repeat it for more (default: the current folder)
 
 ## dhcli metrics
 dhcli metrics [entity] [flags]
@@ -769,21 +812,25 @@ Resume a stopped run
 ## dhcli run
 dhcli run <task> [flags]
 Run a function, or with a subcommand a function, a workflow or a trigger
-  -f, --file string      YAML or JSON run definition: its name, metadata and spec are used
-  -i, --fn-id string     id of the function, instead of its name
-  -n, --fn-name string   name of the function: its latest version
-  -o, --out string       output format (short, json, yaml)
-  -p, --project string   project (default $PROJECT_NAME)
+  -f, --file string         YAML or JSON run definition: its name, metadata and spec are used
+  -i, --fn-id string        id of the function, instead of its name
+  -n, --fn-name string      name of the function: its latest version
+  -o, --out string          output format (short, json, yaml)
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    how long to wait before giving up; the run goes on (default: until interrupted)
+      --wait[=true|false]   wait until the run is done, as dhcli wait run does
 
 ## dhcli run function
 dhcli run function [id] [flags]
 Run a task of a function, by id or the latest version by name
 aliases: functions
-  -f, --file string      YAML or JSON run definition: its name, metadata and spec are used
-  -n, --name string      run the latest version with this name, instead of an id
-  -o, --out string       output format (short, json, yaml)
-  -p, --project string   project (default $PROJECT_NAME)
-  -t, --task string      task to run: its kind (python+job) or only its action (job)
+  -f, --file string         YAML or JSON run definition: its name, metadata and spec are used
+  -n, --name string         run the latest version with this name, instead of an id
+  -o, --out string          output format (short, json, yaml)
+  -p, --project string      project (default $PROJECT_NAME)
+  -t, --task string         task to run: its kind (python+job) or only its action (job)
+      --timeout duration    how long to wait before giving up; the run goes on (default: until interrupted)
+      --wait[=true|false]   wait until the run is done, as dhcli wait run does
 
 ## dhcli run trigger
 dhcli run trigger [id] [flags]
@@ -797,11 +844,13 @@ aliases: triggers
 dhcli run workflow [id] [flags]
 Run a task of a workflow, by id or the latest version by name
 aliases: workflows
-  -f, --file string      YAML or JSON run definition: its name, metadata and spec are used
-  -n, --name string      run the latest version with this name, instead of an id
-  -o, --out string       output format (short, json, yaml)
-  -p, --project string   project (default $PROJECT_NAME)
-  -t, --task string      task to run: its kind (python+job) or only its action (job)
+  -f, --file string         YAML or JSON run definition: its name, metadata and spec are used
+  -n, --name string         run the latest version with this name, instead of an id
+  -o, --out string          output format (short, json, yaml)
+  -p, --project string      project (default $PROJECT_NAME)
+  -t, --task string         task to run: its kind (python+job) or only its action (job)
+      --timeout duration    how long to wait before giving up; the run goes on (default: until interrupted)
+      --wait[=true|false]   wait until the run is done, as dhcli wait run does
 
 ## dhcli schema
 dhcli schema <entity> [kind] [flags]
@@ -841,71 +890,79 @@ Replace an entity with the whole object of a file
 dhcli update artifact <id> [flags]
 Replace an artifact with the whole object of a file
 aliases: artifacts
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update containerimage
 dhcli update containerimage <id> [flags]
 Replace a container image with the whole object of a file
 aliases: containerimages
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update dataitem
 dhcli update dataitem <id> [flags]
 Replace a data item with the whole object of a file
 aliases: dataitems
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update extension
 dhcli update extension <id> [flags]
 Replace an extension with the one in a file
 aliases: extensions
-  -f, --file string      YAML or JSON file with the whole object (required)
-  -o, --out string       output format (short, json, yaml)
-  -p, --project string   project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update function
 dhcli update function <id> [flags]
 Replace a function with the whole object of a file
 aliases: functions
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update model
 dhcli update model <id> [flags]
 Replace a model with the whole object of a file
 aliases: models
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update project
 dhcli update project <name> [flags]
 Replace a project with the whole object of a file
 aliases: projects
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
 
 ## dhcli update run
 dhcli update run <id> [flags]
 Replace a run with the whole object of a file
 aliases: runs
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update secret
 dhcli update secret [name|id] [flags]
@@ -923,28 +980,31 @@ aliases: secrets
 dhcli update task <id> [flags]
 Replace a task with the whole object of a file
 aliases: tasks
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update trigger
 dhcli update trigger <id> [flags]
 Replace a trigger with the whole object of a file
 aliases: triggers
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update workflow
 dhcli update workflow <id> [flags]
 Replace a workflow with the whole object of a file
 aliases: workflows
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli upload
 dhcli upload <entity> [flags]
@@ -989,4 +1049,16 @@ aliases: models
 ## dhcli use
 dhcli use <environment> [flags]
 Make an environment the default
+
+## dhcli wait
+dhcli wait <entity> [flags]
+Wait until a run is done
+
+## dhcli wait run
+dhcli wait run <id> [flags]
+Wait until a run is done and print what came out of it
+aliases: runs
+  -o, --out string         output format (short, json, yaml)
+  -p, --project string     project (default $PROJECT_NAME)
+      --timeout duration   how long to wait before giving up; the run goes on (default: until interrupted)
 

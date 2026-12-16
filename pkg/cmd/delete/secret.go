@@ -30,7 +30,7 @@ func secretCmd() *cobra.Command {
 			return secret.Delete(cmd.Context(), env, cmd.InOrStdin(), cmd.OutOrStdout(), arg(args), o)
 		},
 	}
-	bindFlags(cmd, &o, true, false)
+	bindFlags(cmd, &o)
 	cmd.Flags().StringVarP(&o.Name, "name", "n", "", "delete the secret with this name (same as the argument)")
 	return cmd
 }

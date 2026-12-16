@@ -31,7 +31,7 @@ func taskCmd() *cobra.Command {
 			return task.List(cmd.Context(), env, cmd.OutOrStdout(), o, filter)
 		},
 	}
-	bindFlags(cmd, &o, true, false)
+	bindFlags(cmd, &o)
 	cmd.Flags().StringVar(&filter.Function, "function", "", "filter by function key")
 	cmd.Flags().StringVar(&filter.Workflow, "workflow", "", "filter by workflow key")
 	return cmd

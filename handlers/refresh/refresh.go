@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"dhcli/handlers/utils"
 	"dhcli/keys"
@@ -49,7 +50,7 @@ func Run() error {
 	// Use debug HTTP client if available, otherwise use default
 	client := utils.GetDebugHTTPClient()
 	if client == nil {
-		client = &http.Client{}
+		client = &http.Client{Timeout: 30 * time.Second}
 	}
 
 	resp, err := client.Post(viper.GetString(keys.OAuth2TokenEndpoint), "application/x-www-form-urlencoded", strings.NewReader(data.Encode()))

@@ -105,9 +105,15 @@ func (s *Server) store(base string, obj map[string]any) map[string]any {
 		status["state"] = "CREATED"
 	}
 	resource := base[strings.LastIndex(base, "/")+1:]
-	obj["key"] = fmt.Sprintf("%v://%v/%v:%v", obj["kind"], obj["project"], obj["name"], obj["id"])
-	if resource == "tasks" {
-		obj["key"] = fmt.Sprintf("%v://%v/%v", obj["kind"], obj["project"], obj["id"])
+	// as Core's KeyUtils: the name in lower case, and the id only when it is not the name
+	switch last := fmt.Sprint(obj["id"]); {
+	case resource == "projects":
+		obj["key"] = "store://" + last
+	default:
+		if name := fmt.Sprint(obj["name"]); obj["name"] != nil && name != last {
+			last = strings.ToLower(name) + ":" + last
+		}
+		obj["key"] = fmt.Sprintf("store://%v/%s/%v/%s", obj["project"], strings.TrimSuffix(resource, "s"), obj["kind"], last)
 	}
 	s.objects[base] = append(s.objects[base], obj)
 	return obj

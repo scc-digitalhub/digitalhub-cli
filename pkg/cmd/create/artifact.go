@@ -31,7 +31,7 @@ func artifactCmd() *cobra.Command {
 			return artifact.Create(cmd.Context(), env, cmd.OutOrStdout(), o, path)
 		},
 	}
-	bindFlags(cmd, &o, true)
+	bindFlags(cmd, &o)
 	cmd.Flags().StringVar(&path, "path", "", "location of the files (spec.path); without it Core assigns one on upload")
 	return cmd
 }

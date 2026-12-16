@@ -6,9 +6,11 @@ package workflow
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"dhcli/environment"
+	"dhcli/handlers/source"
 	"dhcli/handlers/update"
 )
 
@@ -23,5 +25,16 @@ func Update(ctx context.Context, env *environment.Env, w io.Writer, id string, o
 	if err != nil {
 		return err
 	}
-	return update.Run(ctx, w, New(env.Core(), project), Entity, id, dto, o)
+	c := New(env.Core(), project)
+	if path, local := source.Unread(dto.Spec); local {
+		// one stored with only a path, by an older client, can still be changed
+		stored, err := c.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if was, _ := source.Local(stored.Spec); was != path {
+			return fmt.Errorf("%s is a local path, which update does not read: create a new version instead", path)
+		}
+	}
+	return update.Run(ctx, w, c, Entity, id, dto, o)
 }

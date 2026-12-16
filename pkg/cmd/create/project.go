@@ -33,6 +33,6 @@ func projectCmd() *cobra.Command {
 			return project.Create(cmd.Context(), env, cmd.OutOrStdout(), o)
 		},
 	}
-	bindFlags(cmd, &o, false)
+	bindFlags(cmd, &o)
 	return cmd
 }

@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"net/url"
 
+	"dhcli/handlers/list"
+
 	"github.com/scc-digitalhub/digitalhub-cli-sdk/sdk/core"
 	"github.com/scc-digitalhub/digitalhub-cli-sdk/sdk/models"
 	"github.com/scc-digitalhub/digitalhub-cli-sdk/sdk/services/entity"
@@ -72,6 +74,15 @@ func (c Client) SearchAll(ctx context.Context, filter url.Values) ([]Secret, err
 		}
 	}
 	return out, nil
+}
+
+// Search returns a page of SearchAll: Core pages secrets, but unfiltered.
+func (c Client) Search(ctx context.Context, filter url.Values, page core.Pageable) (core.Page[Secret], error) {
+	all, err := c.SearchAll(ctx, filter)
+	if err != nil {
+		return core.Page[Secret]{}, err
+	}
+	return list.Cut(all, page), nil
 }
 
 // GetLatestByName returns the secret named name, unique in its project; the error is a 404

@@ -21,6 +21,7 @@ import (
 	"dhcli/pkg/cmd/stop"
 	"dhcli/pkg/cmd/update"
 	"dhcli/pkg/cmd/upload"
+	"dhcli/pkg/cmd/wait"
 )
 
 // The commands acting on entities: `dhcli <verb> <entity>`. Each verb lists its entities.
@@ -32,6 +33,7 @@ func init() {
 	pkg.RegisterCommand(delete.Command())
 	pkg.RegisterCommand(events.Command())
 	pkg.RegisterCommand(run.Command())
+	pkg.RegisterCommand(wait.Command())
 	pkg.RegisterCommand(stop.Command())
 	pkg.RegisterCommand(resume.Command())
 	pkg.RegisterCommand(upload.Command())

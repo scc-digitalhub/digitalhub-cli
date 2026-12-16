@@ -9,6 +9,7 @@ package get
 import (
 	"strconv"
 
+	"dhcli/entities"
 	"dhcli/output"
 
 	handler "dhcli/handlers/get"
@@ -32,14 +33,16 @@ func Command() *cobra.Command {
 	return cmd
 }
 
-// bindFlags adds the flags every get command takes; scoped adds -p, versioned adds --name, and each
-// of extras a flag that prints that extra data instead of the entity (only one at a time).
-func bindFlags(cmd *cobra.Command, o *handler.Options, scoped, versioned bool, extras ...handler.Extra) {
+// bindFlags adds the flags every get command takes, and the ones the entity cmd is named after
+// allows: -p inside a project, --name when it can be addressed by name. Each of extras is a flag
+// that prints that extra data instead of the entity (only one at a time).
+func bindFlags(cmd *cobra.Command, o *handler.Options, extras ...handler.Extra) {
+	entity := entities.Must(cmd.Name())
 	f := cmd.Flags()
-	if scoped {
+	if entity.Scoped {
 		f.StringVarP(&o.Project, "project", "p", "", "project (default $PROJECT_NAME)")
 	}
-	if versioned {
+	if entity.Named {
 		f.StringVarP(&o.Name, "name", "n", "", "get the latest version with this name, instead of an id")
 	}
 	f.StringVarP(&o.Output, "out", "o", "", output.FormatUsage)

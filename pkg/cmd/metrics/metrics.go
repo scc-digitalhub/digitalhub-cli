@@ -12,7 +12,6 @@ import (
 
 	handler "dhcli/handlers/metrics"
 
-	"github.com/scc-digitalhub/digitalhub-cli-sdk/sdk/services/resourcemetrics"
 	"github.com/spf13/cobra"
 )
 
@@ -33,8 +32,7 @@ func Command() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			svc := resourcemetrics.New(env.Core(), "")
-			return handler.Run(cmd.Context(), cmd.OutOrStdout(), svc, "Instance: "+env.Name(), "", o)
+			return handler.Instance(cmd.Context(), env, cmd.OutOrStdout(), o)
 		},
 	}
 	bindFlags(cmd, &o, false)

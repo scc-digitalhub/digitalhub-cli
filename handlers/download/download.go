@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"dhcli/handlers/get"
 	"dhcli/output"
@@ -64,6 +65,11 @@ func Run[D models.WithBase](ctx context.Context, w io.Writer, svc get.Getter[D],
 	p, err := files.ParsePath(path)
 	if err != nil {
 		return err
+	}
+	// the name of a file in a folder is checked by the SDK, the one of a single file is not: on
+	// Windows a backslash, %5C in a URL, leads out of the destination
+	if name := p.Name(); !p.IsFolder() && (strings.ContainsAny(name, `/\`) || !filepath.IsLocal(name)) {
+		return fmt.Errorf("%s %s: %q in spec.path is no name for a file", what, d.GetID(), name)
 	}
 	dest := o.Destination
 	if dest == "" {

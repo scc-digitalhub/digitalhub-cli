@@ -58,6 +58,12 @@ its own flags: run `dhcli <verb> --help` to list its entities, and `dhcli <verb>
 The commands on runs (`run`, `stop`, `resume`, `log`, `services`, `proxy`, `port-forward`) are
 listed below.
 
+Wherever a command takes an id it also takes a key, as Core writes it in `key`
+(`store://<project>/<entity>/<kind>/<name>:<id>`), which also sets the project; without the id, it is
+the latest version with that name, except for `delete`, which deletes every version as with `-n`. The
+entity can then be left out: `dhcli get store://...`. The `--function`, `--workflow` and `--task`
+filters take keys too; those of triggers and tasks need the id.
+
 The entities are `project`, `artifact`, `dataitem`, `model`, `function`, `workflow`, `task`,
 `run`, `trigger`, `containerimage`, `extension` and `secret`. Commands work on the selected environment;
 the global `--env` (`-e`) flag selects another registered one.
@@ -66,13 +72,14 @@ the global `--env` (`-e`) flag selects another registered one.
 
 | Command | Entities | Description |
 | --- | --- | --- |
-| `create <entity>` | all | Create from a YAML or JSON file (`-f`) or from flags (`-n`, `-k`, `--description`, `--labels`); flags override the file. `-r` drops the file's id so that Core assigns one. `create project [name]` takes the name as argument. |
+| `create <entity>` | all | Create from a YAML or JSON file (`-f`) or from flags (`-n`, `-k`, `--description`, `--labels`); flags override the file. `-r` drops the file's id so that Core assigns one. `create project [name]` takes the name as argument. For a function or a workflow, see [Code of functions and workflows](#code-of-functions-and-workflows). |
 | `get <entity> [id]` | all | Print one by id or, for versioned entities, its latest version by name (`-n`). A flag prints one of its extra data instead (see below). |
-| `list <entity>` | all | List, filtered by `-n`, `-k`, `-s` (state) and per-entity filters, e.g. `list run --function`, `--task`, `--action`. Versioned entities show the latest versions; `-n` lists every version of a name. |
-| `update <entity> <id>` | all | Replace with the whole object in a file (`-f`). `--force` also replaces the spec. |
-| `delete <entity> [id]` | all | Delete by id or, for versioned entities, every version of a name (`-n`). Asks for confirmation unless `-y`. Deleting a project deletes what it contains. Core deletes in the background (state `DELETING`): the command waits until the entity is gone, or fails with its `ERROR` message; `--timeout` limits the wait and Ctrl-C stops it, the deletion continues in both cases. `--wait=false` returns once the deletion has started. |
+| `list <entity>` | all | List, filtered by `-n`, `-k`, `-s` (state) and per-entity filters, e.g. `list run --function`, `--task`, `--action`. Versioned entities show the latest versions; `-n` lists every version of a name. `--limit` lists only that many, the last updated first, and `--page` the next ones. |
+| `update <entity> <id>` | all | Replace with the whole object in a file (`-f`). `--force` also replaces the spec. `--keep-status` keeps the stored status, for a file without the whole one. A local path in `spec.source` is not read: create a new version instead. |
+| `delete <entity> [id]` | all | Delete by id or, for versioned entities, every version of a name (`-n`). Triggers have no versions: by id only. Asks for confirmation unless `-y`. Deleting a project deletes what it contains. Core deletes in the background (state `DELETING`): the command waits until the entity is gone, or fails with its `ERROR` message; `--timeout` limits the wait and Ctrl-C stops it, the deletion continues in both cases. `--wait=false` returns once the deletion has started. `-o json` prints only the outcome. |
 | `events <entity> [id]` | all but extension and secret | Print the events Core pushes for the entities of a project (`-p`, default `$PROJECT_NAME`), or for one of them, until Ctrl+C. |
-| `run <entity> [id]` | function, workflow, trigger | `run function` and `run workflow` create a run of a task (`-t`): its kind (`python+job`) or its action only (`job`). Core finds or creates the task. A run definition (`-f`) gives the run's name, metadata and spec. `run trigger` starts a trigger. |
+| `run <entity> [id]` | function, workflow, trigger | `run function` and `run workflow` create a run of a task (`-t`): its kind (`python+job`) or its action only (`job`). Core finds or creates the task. A run definition (`-f`) gives the run's name, metadata and spec; Core names a run without one. `--wait` waits until the run is done, as `wait run` does. `run trigger` starts a trigger. |
+| `wait run <id>` | run | Wait until a run ends or, when it serves, until its service is up, and print its state, duration, service, outputs and the steps of a pipeline; changes of state go to stderr. Fails when the run does not succeed, with the end of its log, and when `--timeout` expires. Neither that nor Ctrl-C stops the run. The credentials are renewed during a long wait. |
 | `stop trigger [id]` | trigger | Stop a trigger. |
 | `metrics [entity]` | project, run | The resources the instance, a project or a run uses. `-f` refreshes every `--interval` (15s). |
 | `upload <entity> [id]` | artifact, dataitem, model | Upload a file or folder (`-f`) into an entity, or into a new one named with `-n`. Core assigns the path when there is none; the entity ends `READY`, or `ERROR` with the cause. `--add` adds files to the folder of an entity, also when `READY`; `--overwrite` replaces files that exist. |
@@ -99,6 +106,32 @@ Commands on entities inside a project take `-p, --project`, or the project in th
 dhcli get run <run-id> --relationships -p my-project
 dhcli get model -n my-model --metrics -o json -p my-project
 ```
+
+#### Code of functions and workflows
+
+In the definition of a function or a workflow, `spec.source.source` may be a local path, relative to
+the current folder. `create` puts the code where Core finds it, as the Python SDK does:
+
+| `spec.source.source` | What `create` does |
+| --- | --- |
+| a file (`.py`, `.sql` for dbt, any file for a container) | stores the code in `spec.source.base64` |
+| a folder, or a `.zip` file | uploads it as an archive to the default store of the project, or of the environment, and sets `source` to its `zip+s3://` path |
+| a URL (`git+https://`, `http(s)://`, `zip+http(s)://`, `s3://`, `zip+s3://`) | leaves it: Core fetches it |
+
+```yaml
+name: hello
+kind: python
+spec:
+  python_version: PYTHON3_12
+  source:
+    source: hello.py
+    handler: main
+```
+
+The archive of a folder leaves out symbolic links, virtual environments (`.venv`), and files and
+folders known to hold credentials, such as `.env`, `.env.*`, `.dhcore.ini`, `.npmrc`, `.git` and `.aws`. `lang` is
+set when missing, and kinds that run a Python function require `handler`. A `flower-app` has its code in
+`spec.fab_source`: name its files with `client_src` and `server_src`, as in the SDK.
 
 Extensions are created and listed through the project or entity they extend, and read,
 updated and deleted by id:
@@ -132,8 +165,8 @@ Upload progress is shown on a terminal; with `-v` a line per file is kept.
 | --- | --- |
 | `run <task>` | Run a function, the latest version by name (`-n, --fn-name`) or by id (`-i, --fn-id`): the same as `run function -t <task>`. The task is its kind (`python+job`) or its action only (`job`). |
 | `stop <id>` | Stop a run. |
-| `resume <id>` | Resume a stopped run. |
-| `log <id>` | Print the log of a run, one container at a time: `-c` chooses it, by default the first one; the containers are listed on stderr. `-f` follows the log until Ctrl+C. |
+| `resume <id>` | Resume a stopped run; Core refuses for most kinds. |
+| `log <id>` | Print the log of a run, one container at a time: `-c` chooses it, by default the one running the function's code; the containers are listed on stderr. Of a container started again, the last attempt is printed. `--tail` prints only the last lines. `-f` follows the log until Ctrl+C. |
 | `services` | List the services: serve runs, `RUNNING` unless `-s` is given, with their URL. Filtered by `-n` and `-k`. |
 | `proxy [run-id]` | Open the browser on the service a run exposes, authenticated with the environment's proxy; the browser then talks to the service directly. |
 | `port-forward [run-id]` | Forward a local port (`-l`, default: a free one) to the service a run exposes, through the environment's proxy, renewing the credentials as they expire. Listens on loopback unless `--address` is given. |
@@ -153,7 +186,8 @@ serve run of a function (`-f, --function`); the run picked is printed.
 | `list-env` | List the registered environments. |
 | `config` | Print the environment's configuration, without secrets; `-p, --provider` filters by provider (`dhcore`, `s3`, `trino`, ...). |
 | `credentials` | Print the environment's credentials, renewed when needed; `-p, --provider` filters by provider. **The output contains secrets.** |
-| `init [path]` | Initialize a Python virtual environment (at `path`, default `.venv`), write `.env`, install agent templates and write a local `.dhcore.ini`, in that order. `--venv`, `--env-file`, `--agent` and `--config` select steps; `--pre` includes pre-release packages; `--overwrite` updates without asking; `--skip-gitignore` leaves `.gitignore` alone. |
+| `init [path]` | Initialize a Python virtual environment (at `path`, default `.venv`), write `.env`, install agent templates and write a local `.dhcore.ini`, in that order. `--venv`, `--env-file`, `--agent` and `--config` select steps; `--mcp` installs the agent templates for the MCP server and registers it in `.mcp.json`; `--pre` includes pre-release packages; `--overwrite` updates without asking; `--skip-gitignore` leaves `.gitignore` alone. |
+| `mcp` | Serve the environment to agents such as Claude Code over the Model Context Protocol. Read-only unless started with `--allow-write`. See [Using dhcli from an agent (MCP)](#using-dhcli-from-an-agent-mcp). |
 
 Root flags `-v, --verbose` enable verbose output. `--debug` logs each HTTP
 request's method, URL path and response status, without headers, query strings
@@ -219,11 +253,115 @@ outside the current directory cannot be ignored by this `.gitignore` and is repo
 handling. If a step fails, `.gitignore` is not updated. Use `--skip-gitignore` to leave it
 untouched. Ignore rules do not remove files already tracked by Git.
 
+### Agent workspace for the MCP server
+
+For an agent that works through the [MCP server](#using-dhcli-from-an-agent-mcp) instead
+of a shell, install the MCP edition of the templates:
+
+```sh
+dhcli init --agent --mcp
+```
+
+```text
+digitalhub-cli/templates/mcp/       User's working repository/
+  AGENTS.md                          AGENTS.md
+  CLAUDE.md                          CLAUDE.md
+  skills/dh-*/SKILL.md                .agents/skills/dh-*/SKILL.md and .claude/skills/dh-*/SKILL.md
+                                     .mcp.json
+```
+
+It also registers the server for the selected environment in `.mcp.json`, read-only, keeping the
+other servers of the file; a `dhcli` server registered differently is replaced only with
+`--overwrite`. To let the agent create, change and run things, add `"--allow-write"` to its `args`.
+
+The MCP router keeps the platform rules and translates every `dhcli` command of the knowledge
+pages into its tool call; it lists what the tools do not cover (logging in, values of secrets,
+port-forwarding) and what to do instead. The templates are always the ones built into dhcli, so
+they match the tools of its server: run the command again with `--overwrite` after an upgrade, which
+also resets the `args` of the server.
+`--mcp` requires the agent step.
+
 Maintain the router and skills in [`templates/`](templates/); `go:embed` includes them in every
 CLI build and release without external asset files. Publish release-specific knowledge under
 `knowledge/` on the corresponding [`scc-digitalhub/docs`](https://github.com/scc-digitalhub/docs)
 branch. Do not copy templates back into the docs repository. Run `go vet ./...` and
 `go build ./...` before release.
+
+## Using dhcli from an agent (MCP)
+
+`dhcli mcp` starts a [Model Context Protocol](https://modelcontextprotocol.io) server over
+stdio, so agents such as Claude Code can work with the platform directly, with your registered
+environments and credentials. The tools call the same code as the commands, with the same
+rules. The server is bound to one environment for its whole life: the one given with `-e`, or
+the current environment.
+
+| Tool | What it does, as the command | Offered |
+| --- | --- | --- |
+| `get_entity` | `get`: one entity by key or id, or its latest version by name. Of its status only `state` and `message`, unless `full` is set. | always |
+| `list_entities` | `list`: summaries, last updated first, of the latest versions or of every version of a name; filtered by kind, state, and for runs, tasks, triggers and container images by their own filters. One page per call (`size` 50, up to 200), with `next_page`. | always |
+| `get_run_logs` | `log`: the last lines of a run's log (`tail`, 200 by default), from the container running the code unless `container` is given. | always |
+| `get_resource_metrics` | `metrics`: resource use of the instance, a project or a run, summarized per metric; `full` adds every data point. | always |
+| `wait_run` | `wait run`: wait until a run is done and return its outcome: state, message, outputs, service, steps of a pipeline and the end of its log. Up to 45 seconds per call (`timeout_seconds`), then `done` is false: call it again. | always |
+| `create_entity` | `create`: an entity from its definition, or a project from a name. The code of a function or workflow is read from local files. | `--allow-write` |
+| `update_entity` | `update`: replace an entity with a complete definition, keeping its status. | `--allow-write` |
+| `delete_entity` | `delete`: an entity by key or id, or **every version** by name, waiting until Core has removed it. Deleting a project deletes everything in it. | `--allow-write` |
+| `run_function`, `run_workflow` | `run function`, `run workflow`: run a task, by kind (`python+job`) or action (`job`); return the run, or with `wait` its outcome. | `--allow-write` |
+| `stop_run`, `resume_run` | `stop`, `resume`. | `--allow-write` |
+| `start_trigger`, `stop_trigger` | `run trigger`, `stop trigger`. | `--allow-write` |
+| `upload_files` | `upload`: a local file or folder into a new artifact, data item or model (with a kind), into one in the `CREATED` state, or added to one's folder (`add`, `overwrite`). | `--allow-write` |
+| `download_files` | `download`: an entity's files into a local folder; fails when one exists, unless `overwrite`. | `--allow-write` |
+
+A tool about one entity takes its `key` (`store://...`), or its type, `project` and `id` or `name`.
+The default project (`PROJECT_NAME`) is never used. No tool returns or takes the value of a
+secret; with `--allow-write`, though, an agent can run code that is given secrets and prints them.
+`events`, `services`, `proxy` and `port-forward` have no tool.
+
+Local files are read and written only below the folders given with `--dir` (repeat it for more), by
+default the folder the server starts in. A client that starts it in the root, the home folder or one
+above it, as desktop applications do, must pass `--dir`. Paths are absolute, links that lead out are
+not followed. Files known to hold credentials are never uploaded, and a download never writes hidden
+files (`.claude`, `.mcp.json`, `.vscode`, ...) or instructions of agents (`AGENTS.md`, `CLAUDE.md`, ...).
+
+### Claude Code
+
+In a project, `dhcli init --agent --mcp` registers the server in `.mcp.json`. To register it by hand,
+everything after `--` is passed to dhcli:
+
+```sh
+claude mcp add dhcli -- dhcli mcp -e <environment>
+```
+
+`--scope` chooses where it is available: `local` (the default: you, in this directory),
+`project` (shared through `.mcp.json`) or `user` (you, everywhere). Pass `--env
+DH_CONFIG=/path/to/.dhcore.ini` before `dhcli` for a fixed configuration file. `/mcp` in a
+session shows whether the server is connected and its tools.
+
+Without `--allow-write` only the read tools are offered. Claude Code asks before every tool
+call that is not pre-approved; pre-approve only the read tools, for example in
+`.claude/settings.json`:
+
+```json
+{ "permissions": { "allow": ["mcp__dhcli__get_entity", "mcp__dhcli__list_entities", "mcp__dhcli__get_run_logs", "mcp__dhcli__get_resource_metrics", "mcp__dhcli__wait_run"] } }
+```
+
+### Configuration and credentials
+
+- Like every command, the server reads `DH_CONFIG`, else a `.dhcore.ini` in its working
+  directory, else `~/.dhcore.ini`; pass `-e` explicitly.
+- On start it writes one line to stderr naming the environment, endpoint, configuration file
+  and mode; stdout carries only the protocol.
+- Before every call it adopts the credentials other dhcli processes stored and renews an
+  expiring token. When a new login is needed the error says so: run `dhcli login -e
+  <environment>`, and the next call uses it without restarting the agent.
+- **`--trace` writes credentials and full payloads to stderr, which MCP clients may keep in
+  their logs.** Use `--debug` to troubleshoot.
+
+Other clients that start stdio servers take the same command, usually with the full path to
+`dhcli` (see `which dhcli`), e.g. in Claude Desktop's `claude_desktop_config.json`:
+
+```json
+{ "mcpServers": { "dhcli": { "command": "/usr/local/bin/dhcli", "args": ["mcp", "-e", "<environment>"] } } }
+```
 
 ## Development
 

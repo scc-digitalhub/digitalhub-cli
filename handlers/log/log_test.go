@@ -79,3 +79,42 @@ func TestUnseen(t *testing.T) {
 		}
 	}
 }
+
+// TestPick checks the log printed by default: the container running the function's code, and of a
+// container started again the last attempt.
+func TestPick(t *testing.T) {
+	l := func(container, content string) logs.Log {
+		return logs.Log{ID: content, Extensions: map[string]any{"container": container}, Content: []byte(content)}
+	}
+	list := []logs.Log{l("init-container-r1", "init"), l("c-pythonjob-r1", "first"), l("sidecar", "side"), l("c-pythonjob-r1", "last")}
+	for container, want := range map[string]string{"": "last", "c-pythonjob-r1": "last", "init-container-r1": "init"} {
+		got, err := Pick(list, container, "run", "r1")
+		if err != nil || string(got.Content) != want {
+			t.Errorf("%q: %s, %v; want %s", container, got.Content, err, want)
+		}
+	}
+	if got, err := Pick(list, "", "run", "r2"); err != nil || string(got.Content) != "init" {
+		t.Errorf("no container of the run: %s, %v; want the first", got.Content, err)
+	}
+	if _, err := Pick(list, "x", "run", "r1"); err == nil || strings.Count(err.Error(), "c-pythonjob-r1") != 1 {
+		t.Errorf("unknown container: %v, want the containers named once", err)
+	}
+	if _, err := Pick(nil, "", "run", "r1"); err == nil {
+		t.Error("no logs: want an error")
+	}
+}
+
+func TestTail(t *testing.T) {
+	for _, c := range []struct {
+		content string
+		n       int
+		want    string
+	}{
+		{"a\nb\nc\n", 2, "b\nc\n"}, {"a\nb\nc", 2, "b\nc"}, {"a\nb\n", 2, "a\nb\n"}, {"a\nb\n", 9, "a\nb\n"},
+		{"a\n\n", 1, "\n"}, {"", 3, ""}, {"a\nb\n", 0, ""},
+	} {
+		if got := Tail(c.content, c.n); got != c.want {
+			t.Errorf("last %d of %q: %q, want %q", c.n, c.content, got, c.want)
+		}
+	}
+}

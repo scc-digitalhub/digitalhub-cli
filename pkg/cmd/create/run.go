@@ -30,6 +30,6 @@ func runCmd() *cobra.Command {
 			return run.Create(cmd.Context(), env, cmd.OutOrStdout(), o)
 		},
 	}
-	bindFlags(cmd, &o, true)
+	bindFlags(cmd, &o)
 	return cmd
 }

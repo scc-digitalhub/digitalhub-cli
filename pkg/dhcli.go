@@ -80,6 +80,7 @@ func Execute() {
 	if version != "" {
 		opts = append(opts, fang.WithVersion(version))
 	}
+	dhcli.SetArgs(withEntity(dhcli, os.Args[1:]))
 	// fang prints the error itself
 	if err := fang.Execute(context.Background(), dhcli, opts...); err != nil {
 		os.Exit(1)
@@ -87,9 +88,11 @@ func Execute() {
 }
 
 // RegisterCommand adds cmd to dhcli. A command in cmd's tree that only groups subcommands
-// (`dhcli get <entity>`) is made to refuse an unknown subcommand: see guardGroups.
+// (`dhcli get <entity>`) is made to refuse an unknown subcommand: see guardGroups. The commands that
+// take an id also take a key: see acceptKeys.
 func RegisterCommand(cmd *cobra.Command) {
 	guardGroups(cmd)
+	acceptKeys(cmd)
 	dhcli.AddCommand(cmd)
 }
 

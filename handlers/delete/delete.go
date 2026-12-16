@@ -47,6 +47,18 @@ type Options struct {
 	Timeout time.Duration
 	// Interval is how often Wait checks; 0 is DefaultInterval.
 	Interval time.Duration
+	// Output is the format of the Result printed; JSON and YAML print nothing else.
+	Output string
+}
+
+// Result is the outcome of a deletion.
+type Result struct {
+	// IDs are the ids of what was deleted: every version with --name.
+	IDs []string `json:"ids"`
+	// Completed is false when Core is still deleting, in the background: without Wait.
+	Completed bool `json:"completed"`
+	// State is the state of what Core is still deleting.
+	State string `json:"state,omitempty"`
 }
 
 // Service deletes and reads DTOs by id: an entity service.
@@ -65,9 +77,20 @@ type NameService[D any] interface {
 // first unless o.Yes; what names the entity in messages. Then it reports whether Core is done,
 // waiting for it with o.Wait.
 func Run[D models.WithBase](ctx context.Context, r io.Reader, w io.Writer, svc Service[D], what, id string, o Options) error {
+	f, err := output.ParseFormat(o.Output)
+	if err != nil {
+		return err
+	}
 	t, err := targetOf(ctx, svc, what, id, o)
 	if err != nil {
 		return err
+	}
+	notices := w
+	if f != output.Short {
+		if !o.Yes {
+			return errors.New("--out json and yaml print only the result: confirm with --yes")
+		}
+		notices = io.Discard
 	}
 	if o.Timeout < 0 {
 		return errors.New("--timeout can not be negative")
@@ -93,7 +116,7 @@ func Run[D models.WithBase](ctx context.Context, r io.Reader, w io.Writer, svc S
 
 	left, err := remaining(ctx, svc, ids)
 	if err == nil && o.Wait && len(left) > 0 {
-		if _, err := fmt.Fprintf(w, "Waiting for Core to delete %s (Ctrl-C stops waiting, the deletion continues)...\n", t.name); err != nil {
+		if _, err := fmt.Fprintf(notices, "Waiting for Core to delete %s (Ctrl-C stops waiting, the deletion continues)...\n", t.name); err != nil {
 			return err
 		}
 		left, err = wait(ctx, svc, left, o)
@@ -101,13 +124,16 @@ func Run[D models.WithBase](ctx context.Context, r io.Reader, w io.Writer, svc S
 	if err != nil {
 		return err
 	}
-	if len(left) == 0 {
-		_, err := fmt.Fprintf(w, "Deleted %s.\n", t.name)
+	res := Result{IDs: ids, Completed: len(left) == 0, State: states(left)}
+	return output.Write(w, f, res, func(w io.Writer) error {
+		if res.Completed {
+			_, err := fmt.Fprintf(w, "Deleted %s.\n", t.name)
+			return err
+		}
+		// only with --wait=false: Core is still at it
+		_, err := fmt.Fprintf(w, "Deletion of %s started, state %s: Core completes it in the background.\n", t.name, res.State)
 		return err
-	}
-	// only with --wait=false: Core is still at it
-	_, err = fmt.Fprintf(w, "Deletion of %s started, state %s: Core completes it in the background.\n", t.name, states(left))
-	return err
+	})
 }
 
 // target is what a delete command deletes.

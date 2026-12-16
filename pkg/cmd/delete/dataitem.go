@@ -30,6 +30,6 @@ func dataitemCmd() *cobra.Command {
 			return dataitem.Delete(cmd.Context(), env, cmd.InOrStdin(), cmd.OutOrStdout(), arg(args), o)
 		},
 	}
-	bindFlags(cmd, &o, true, true)
+	bindFlags(cmd, &o)
 	return cmd
 }

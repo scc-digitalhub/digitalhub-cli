@@ -7,8 +7,10 @@ package delete_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -189,5 +191,30 @@ func TestWaitEveryVersion(t *testing.T) {
 func TestNameNeedsVersions(t *testing.T) {
 	if _, err := run(t, context.Background(), &fake{}, "", del.Options{Name: "a"}); err == nil || !strings.Contains(err.Error(), "by id only") {
 		t.Errorf("error %v", err)
+	}
+}
+
+func TestOutcomeAsJSON(t *testing.T) {
+	for _, c := range []struct {
+		states []string
+		wait   bool
+		want   del.Result
+	}{
+		{nil, true, del.Result{IDs: []string{"a1"}, Completed: true}},
+		{[]string{"DELETING", ""}, true, del.Result{IDs: []string{"a1"}, Completed: true}},
+		{[]string{"DELETING"}, false, del.Result{IDs: []string{"a1"}, State: "DELETING"}},
+	} {
+		f := &fake{states: map[string][]string{"a1": c.states}}
+		var w bytes.Buffer
+		err := del.Run(context.Background(), nil, &w, f, "artifact", "a1", del.Options{Yes: true, Wait: c.wait, Interval: time.Millisecond, Output: "json"})
+		var got del.Result
+		if jerr := json.Unmarshal(w.Bytes(), &got); err != nil || jerr != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%v: %s (%v, %v), want only %+v", c.states, w.String(), err, jerr, c.want)
+		}
+	}
+	// a question would be mixed with the outcome
+	f := &fake{}
+	if err := del.Run(context.Background(), strings.NewReader("y\n"), &bytes.Buffer{}, f, "artifact", "a1", del.Options{Output: "json"}); err == nil || len(f.deleted) != 0 {
+		t.Errorf("without --yes: %v, deleted %v", err, f.deleted)
 	}
 }

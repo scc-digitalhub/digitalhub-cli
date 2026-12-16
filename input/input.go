@@ -7,6 +7,9 @@ package input
 
 import (
 	"bufio"
+	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +19,18 @@ import (
 
 	"sigs.k8s.io/yaml"
 )
+
+// Object returns a copy of obj when it is set, otherwise the object in the file at path, otherwise
+// nil. Callers that are not commands, such as the MCP server, pass the object itself.
+func Object(path string, obj map[string]any) (map[string]any, error) {
+	if obj != nil {
+		return Convert[map[string]any](obj) // a deep copy: callers change what they get
+	}
+	if path == "" {
+		return nil, nil
+	}
+	return ReadObject(path)
+}
 
 // ReadObject reads a YAML or JSON file holding one object.
 func ReadObject(path string) (map[string]any, error) {
@@ -28,21 +43,39 @@ func ReadObject(path string) (map[string]any, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil || m == nil {
+	if err := Decode(data, &m); err != nil || m == nil {
 		return nil, fmt.Errorf("%s: the file must hold one object", path)
 	}
 	return m, nil
 }
 
-// Convert turns an object into the DTO D.
-func Convert[D any](m map[string]any) (D, error) {
+// Convert turns an object, or a DTO, into D through JSON.
+func Convert[D any](v any) (D, error) {
 	var d D
-	data, err := json.Marshal(m)
+	data, err := json.Marshal(v)
 	if err != nil {
 		return d, err
 	}
-	err = json.Unmarshal(data, &d)
+	err = Decode(data, &d)
 	return d, err
+}
+
+// Decode decodes JSON into v, keeping the numbers of objects as they are written: as float64, an
+// integer of more than 15 digits would change.
+func Decode(data []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	return dec.Decode(v)
+}
+
+// NewID returns a random id, as Core and the Python SDK make them: the 32 hex digits of a UUID.
+func NewID() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80 // version 4
+	return hex.EncodeToString(b), nil
 }
 
 // Confirm asks question on w and reads the answer from r: empty or y is yes, n is no.

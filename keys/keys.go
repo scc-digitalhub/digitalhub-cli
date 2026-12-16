@@ -25,6 +25,7 @@ const (
 	DhCorePassword              = "dhcore_password"
 	DhCoreRefreshToken          = "dhcore_refresh_token"
 	DhCoreProxy                 = "dhcore_proxy"
+	DhCoreDefaultFilesStore     = "dhcore_default_files_store"
 	OAuth2TokenEndpoint         = "oauth2_token_endpoint"
 	OAuth2AuthorizationEndpoint = "oauth2_authorization_endpoint"
 	OAuth2ScopesSupported       = "oauth2_scopes_supported"

@@ -14,6 +14,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"time"
 
 	"dhcli/keys"
 
@@ -154,7 +155,7 @@ func FetchConfig(configURL string) (map[string]interface{}, error) {
 	// Use debug HTTP client if available, otherwise use default
 	client := GetDebugHTTPClient()
 	if client == nil {
-		client = &http.Client{}
+		client = &http.Client{Timeout: 30 * time.Second}
 	}
 
 	resp, err := client.Get(configURL)

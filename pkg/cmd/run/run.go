@@ -10,6 +10,9 @@ import (
 	"dhcli/entities/function"
 	"dhcli/environment"
 	"dhcli/output"
+	"dhcli/pkg"
+	"dhcli/pkg/cmd/wait"
+	"dhcli/storekey"
 
 	handler "dhcli/handlers/run"
 
@@ -39,6 +42,18 @@ With a subcommand, run a function or a workflow, or start a trigger.`,
 			if err != nil {
 				return err
 			}
+			if err := wait.Prepare(cmd, &o); err != nil {
+				return err
+			}
+			if storekey.Is(id) {
+				k, err := pkg.UseKey(cmd, id, function.Entity)
+				if err != nil {
+					return err
+				}
+				if id = k.ID; id == "" {
+					o.Name = k.Name
+				}
+			}
 			o.Task = args[0]
 			return function.Run(cmd.Context(), env, cmd.OutOrStdout(), id, o)
 		},
@@ -50,14 +65,15 @@ With a subcommand, run a function or a workflow, or start a trigger.`,
 	f.StringVarP(&o.File, "file", "f", "", "YAML or JSON run definition: its name, metadata and spec are used")
 	f.StringVarP(&o.Output, "out", "o", "", output.FormatUsage)
 	cmd.MarkFlagsMutuallyExclusive("fn-name", "fn-id")
+	wait.Bind(cmd, &o)
 	for _, sub := range subcommands {
 		cmd.AddCommand(sub())
 	}
 	return cmd
 }
 
-// bindFlags adds the flags every run command takes; executable adds -t and -f, for functions and
-// workflows.
+// bindFlags adds the flags every run command takes; executable adds -t, -f, --wait and --timeout,
+// for functions and workflows.
 func bindFlags(cmd *cobra.Command, o *handler.Options, executable bool) {
 	f := cmd.Flags()
 	f.StringVarP(&o.Project, "project", "p", "", "project (default $PROJECT_NAME)")
@@ -66,6 +82,7 @@ func bindFlags(cmd *cobra.Command, o *handler.Options, executable bool) {
 		f.StringVarP(&o.Task, "task", "t", "", "task to run: its kind (python+job) or only its action (job)")
 		_ = cmd.MarkFlagRequired("task")
 		f.StringVarP(&o.File, "file", "f", "", "YAML or JSON run definition: its name, metadata and spec are used")
+		wait.Bind(cmd, o)
 	}
 	f.StringVarP(&o.Output, "out", "o", "", output.FormatUsage)
 }

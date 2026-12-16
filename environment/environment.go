@@ -32,6 +32,7 @@ type Env struct {
 	endpoint    string
 	accessToken string
 	files       files.Config
+	filesStore  string
 	runID       string
 }
 
@@ -85,6 +86,7 @@ func Load() (*Env, error) {
 	env.runID = viper.GetString("run_id")
 	env.name = viper.GetString(keys.DhCoreName)
 	env.proxy = viper.GetString(keys.DhCoreProxy)
+	env.filesStore = viper.GetString(keys.DhCoreDefaultFilesStore)
 	return env, nil
 }
 
@@ -112,6 +114,10 @@ func (e *Env) AccessToken() string { return e.accessToken }
 func (e *Env) Files(ctx context.Context) (*files.Service, error) {
 	return files.New(ctx, e.files)
 }
+
+// DefaultFilesStore returns the URI of the store Core keeps files in by default, "" when Core does
+// not tell.
+func (e *Env) DefaultFilesStore() string { return e.filesStore }
 
 // RunID returns the run dhcli is executing in, when it runs inside one (run_id), or "".
 func (e *Env) RunID() string { return e.runID }

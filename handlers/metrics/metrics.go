@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"dhcli/environment"
 	"dhcli/output"
 
 	"github.com/scc-digitalhub/digitalhub-cli-sdk/sdk/services/resourcemetrics"
@@ -36,6 +37,11 @@ type Options struct {
 // Getter reads resource metrics: a resource metrics service.
 type Getter interface {
 	Get(ctx context.Context, id string) (resourcemetrics.ResourceMetrics, error)
+}
+
+// Instance prints the metrics of the whole instance: `dhcli metrics`.
+func Instance(ctx context.Context, env *environment.Env, w io.Writer, o Options) error {
+	return Run(ctx, w, resourcemetrics.New(env.Core(), ""), "Instance: "+env.Name(), "", o)
 }
 
 // Run prints the metrics of id, or of the base of svc when id is empty, under title.
@@ -112,16 +118,22 @@ func Short(w io.Writer, m resourcemetrics.ResourceMetrics) error {
 	return nil
 }
 
-// Format formats a value by its unit, as the console does; without a unit, cpu metrics are in
-// nanocores and memory or disk ones in bytes.
+// Unit returns the unit of the metric called name when Core gives none, "" when it is not known: cpu
+// metrics are in nanocores and memory or disk ones in bytes.
+func Unit(name string) string {
+	switch name := strings.ToLower(name); {
+	case strings.Contains(name, "cpu"):
+		return "n"
+	case strings.Contains(name, "memory"), strings.Contains(name, "disk"):
+		return "bytes"
+	}
+	return ""
+}
+
+// Format formats a value by its unit, as the console does; without a unit, by the one of Unit.
 func Format(name string, value float64, unit string) string {
 	if unit == "" {
-		switch name := strings.ToLower(name); {
-		case strings.Contains(name, "cpu"):
-			unit = "n"
-		case strings.Contains(name, "memory"), strings.Contains(name, "disk"):
-			unit = "bytes"
-		}
+		unit = Unit(name)
 	}
 	switch unit {
 	case "n": // nanocores, as millicores or cores

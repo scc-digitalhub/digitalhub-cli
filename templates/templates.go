@@ -26,6 +26,19 @@ const (
 //go:embed AGENTS.md CLAUDE.md skills
 var files embed.FS
 
+// mcpFiles are the MCP edition of the templates, for agents that work with the tools of the dhcli
+// MCP server instead of a shell.
+//
+//go:embed mcp
+var mcpFiles embed.FS
+
+// Folders of the workspace the skills are installed in: most agents read the first, Claude Code
+// the second.
+const (
+	SkillsDir       = ".agents/skills"
+	ClaudeSkillsDir = ".claude/skills"
+)
+
 // SourceInfo describes where the agent templates were loaded from and their version/revision.
 type SourceInfo struct {
 	Kind        string
@@ -42,15 +55,42 @@ func (s SourceInfo) String() string {
 		}
 		return fmt.Sprintf("remote (%s)", s.Ref)
 	}
+	if s.IsCurrent() {
+		return fmt.Sprintf("%s (%s)", s.Kind, s.Ref)
+	}
 	if s.FallbackErr != nil {
 		return fmt.Sprintf("embedded (%s; remote fetch unavailable: %v)", s.Ref, s.FallbackErr)
 	}
 	return fmt.Sprintf("embedded (%s)", s.Ref)
 }
 
+// IsCurrent reports whether the templates may replace installed ones: the embedded CLI edition,
+// used when the latest one can not be fetched, may be older than what is installed.
+func (s SourceInfo) IsCurrent() bool { return s.Kind != "embedded" }
+
+// RenderMCP returns workspace-relative files from the MCP edition, with its skills in both skills
+// folders. It is always the one built into dhcli: the templates name the tools of its MCP server,
+// which a newer or older edition may not match.
+func RenderMCP(docsURL string) (map[string]string, SourceInfo, error) {
+	raw, err := loadEmbeddedRaw(mcpFiles, "mcp")
+	if err != nil {
+		return nil, SourceInfo{}, err
+	}
+	rendered, err := renderRawMap(raw, docsURL)
+	if err != nil {
+		return nil, SourceInfo{}, err
+	}
+	for path, content := range rendered {
+		if skill, ok := strings.CutPrefix(path, SkillsDir+"/"); ok {
+			rendered[ClaudeSkillsDir+"/"+skill] = content
+		}
+	}
+	return rendered, SourceInfo{Kind: "built-in", Ref: "MCP edition of this dhcli"}, nil
+}
+
 // Render returns workspace-relative files from the embedded templates with version-pinned knowledge references.
 func Render(docsURL string) (map[string]string, error) {
-	raw, err := loadEmbeddedRaw()
+	raw, err := loadEmbeddedRaw(files, ".")
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +119,7 @@ func RenderFromArchiveOrEmbedded(client *http.Client, archiveURL, docsURL string
 		fetchErr = renderErr
 	}
 
-	embeddedRaw, err := loadEmbeddedRaw()
+	embeddedRaw, err := loadEmbeddedRaw(files, ".")
 	if err != nil {
 		return nil, SourceInfo{}, err
 	}
@@ -221,20 +261,21 @@ func isHex(s string) bool {
 	return len(s) > 0
 }
 
-func loadEmbeddedRaw() (map[string][]byte, error) {
+// loadEmbeddedRaw returns the files of fsys below dir, by their path relative to it.
+func loadEmbeddedRaw(fsys embed.FS, dir string) (map[string][]byte, error) {
 	raw := make(map[string][]byte)
-	err := fs.WalkDir(files, ".", func(filePath string, entry fs.DirEntry, err error) error {
+	err := fs.WalkDir(fsys, dir, func(filePath string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if entry.IsDir() {
 			return nil
 		}
-		content, err := files.ReadFile(filePath)
+		content, err := fsys.ReadFile(filePath)
 		if err != nil {
 			return fmt.Errorf("read embedded template %s: %w", filePath, err)
 		}
-		raw[filePath] = content
+		raw[strings.TrimPrefix(filePath, dir+"/")] = content
 		return nil
 	})
 	return raw, err
@@ -245,7 +286,7 @@ func renderRawMap(raw map[string][]byte, docsURL string) (map[string]string, err
 	for relPath, content := range raw {
 		target := relPath
 		if strings.HasPrefix(relPath, "skills/") {
-			target = ".agents/" + relPath
+			target = SkillsDir + strings.TrimPrefix(relPath, "skills")
 		}
 		result, err := mustache.RenderRaw("{{=<% %>=}}\n"+string(content), true, map[string]string{"DOCS": docsURL})
 		if err != nil {

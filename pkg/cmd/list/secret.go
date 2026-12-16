@@ -30,6 +30,6 @@ func secretCmd() *cobra.Command {
 			return secret.List(cmd.Context(), env, cmd.OutOrStdout(), o)
 		},
 	}
-	bindFlags(cmd, &o, true, false)
+	bindFlags(cmd, &o)
 	return cmd
 }

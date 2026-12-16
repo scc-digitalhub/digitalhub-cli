@@ -30,6 +30,6 @@ func dataitemCmd() *cobra.Command {
 			return dataitem.Get(cmd.Context(), env, cmd.OutOrStdout(), arg(args), o)
 		},
 	}
-	bindFlags(cmd, &o, true, true, handler.Relationships, handler.Extensions, handler.FilesInfo, handler.Labels)
+	bindFlags(cmd, &o, handler.Relationships, handler.Extensions, handler.FilesInfo, handler.Labels)
 	return cmd
 }

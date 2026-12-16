@@ -22,11 +22,16 @@ type Options struct {
 	// Project is set in the DTO when not empty.
 	Project string
 	// File is a YAML or JSON definition; the flags below override its fields.
-	File        string
+	File string
+	// Object is the definition itself, instead of File.
+	Object      map[string]any
 	Name        string
 	Kind        string
 	Description string
 	Labels      []string
+	// LocalPath, when set, is asked for a local path in the definition before it is read: see
+	// source.Store.Resolve. Only for functions and workflows.
+	LocalPath func(path string) (string, error)
 	// ResetID removes the id of the file, so that Core assigns a new one.
 	ResetID bool
 	Output  string
@@ -40,13 +45,13 @@ type Creator[D any] interface {
 // Build returns the DTO defined by the options: the file, when set, then the flags. defaultKind
 // is used when neither sets a kind; empty means a kind is required.
 func Build[D any](o Options, defaultKind string) (D, error) {
-	m := map[string]any{}
-	if o.File != "" {
-		var err error
-		if m, err = input.ReadObject(o.File); err != nil {
-			var zero D
-			return zero, err
-		}
+	m, err := input.Object(o.File, o.Object)
+	if err != nil {
+		var zero D
+		return zero, err
+	}
+	if m == nil {
+		m = map[string]any{}
 	}
 	if o.ResetID {
 		delete(m, "id")
