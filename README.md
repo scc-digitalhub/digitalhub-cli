@@ -58,6 +58,12 @@ its own flags: run `dhcli <verb> --help` to list its entities, and `dhcli <verb>
 The commands on runs (`run`, `stop`, `resume`, `log`, `services`, `proxy`, `port-forward`) are
 listed below.
 
+Wherever a command takes an id it also takes a key, as Core writes it in `key`
+(`store://<project>/<entity>/<kind>/<name>:<id>`), which also sets the project; without the id, it is
+the latest version with that name, except for `delete`, which deletes every version as with `-n`. The
+entity can then be left out: `dhcli get store://...`. The `--function`, `--workflow` and `--task`
+filters take keys too; those of triggers and tasks need the id.
+
 The entities are `project`, `artifact`, `dataitem`, `model`, `function`, `workflow`, `task`,
 `run`, `trigger`, `containerimage`, `extension` and `secret`. Commands work on the selected environment;
 the global `--env` (`-e`) flag selects another registered one.
@@ -66,13 +72,14 @@ the global `--env` (`-e`) flag selects another registered one.
 
 | Command | Entities | Description |
 | --- | --- | --- |
-| `create <entity>` | all | Create from a YAML or JSON file (`-f`) or from flags (`-n`, `-k`, `--description`, `--labels`); flags override the file. `-r` drops the file's id so that Core assigns one. `create project [name]` takes the name as argument. |
+| `create <entity>` | all | Create from a YAML or JSON file (`-f`) or from flags (`-n`, `-k`, `--description`, `--labels`); flags override the file. `-r` drops the file's id so that Core assigns one. `create project [name]` takes the name as argument. For a function or a workflow, see [Code of functions and workflows](#code-of-functions-and-workflows). |
 | `get <entity> [id]` | all | Print one by id or, for versioned entities, its latest version by name (`-n`). A flag prints one of its extra data instead (see below). |
-| `list <entity>` | all | List, filtered by `-n`, `-k`, `-s` (state) and per-entity filters, e.g. `list run --function`, `--task`, `--action`. Versioned entities show the latest versions; `-n` lists every version of a name. |
-| `update <entity> <id>` | all | Replace with the whole object in a file (`-f`). `--force` also replaces the spec. |
-| `delete <entity> [id]` | all | Delete by id or, for versioned entities, every version of a name (`-n`). Asks for confirmation unless `-y`. Deleting a project deletes what it contains. Core deletes in the background (state `DELETING`): the command waits until the entity is gone, or fails with its `ERROR` message; `--timeout` limits the wait and Ctrl-C stops it, the deletion continues in both cases. `--wait=false` returns once the deletion has started. |
+| `list <entity>` | all | List, filtered by `-n`, `-k`, `-s` (state) and per-entity filters, e.g. `list run --function`, `--task`, `--action`. Versioned entities show the latest versions; `-n` lists every version of a name. `--limit` lists only that many, the last updated first, and `--page` the next ones. |
+| `update <entity> <id>` | all | Replace with the whole object in a file (`-f`). `--force` also replaces the spec. `--keep-status` keeps the stored status, for a file without the whole one. A local path in `spec.source` is not read: create a new version instead. |
+| `delete <entity> [id]` | all | Delete by id or, for versioned entities, every version of a name (`-n`). Triggers have no versions: by id only. Asks for confirmation unless `-y`. Deleting a project deletes what it contains. Core deletes in the background (state `DELETING`): the command waits until the entity is gone, or fails with its `ERROR` message; `--timeout` limits the wait and Ctrl-C stops it, the deletion continues in both cases. `--wait=false` returns once the deletion has started. `-o json` prints only the outcome. |
 | `events <entity> [id]` | all but extension and secret | Print the events Core pushes for the entities of a project (`-p`, default `$PROJECT_NAME`), or for one of them, until Ctrl+C. |
-| `run <entity> [id]` | function, workflow, trigger | `run function` and `run workflow` create a run of a task (`-t`): its kind (`python+job`) or its action only (`job`). Core finds or creates the task. A run definition (`-f`) gives the run's name, metadata and spec. `run trigger` starts a trigger. |
+| `run <entity> [id]` | function, workflow, trigger | `run function` and `run workflow` create a run of a task (`-t`): its kind (`python+job`) or its action only (`job`). Core finds or creates the task. A run definition (`-f`) gives the run's name, metadata and spec; Core names a run without one. `--wait` waits until the run is done, as `wait run` does. `run trigger` starts a trigger. |
+| `wait run <id>` | run | Wait until a run ends or, when it serves, until its service is up, and print its state, duration, service, outputs and the steps of a pipeline; changes of state go to stderr. Fails when the run does not succeed, with the end of its log, and when `--timeout` expires. Neither that nor Ctrl-C stops the run. The credentials are renewed during a long wait. |
 | `stop trigger [id]` | trigger | Stop a trigger. |
 | `metrics [entity]` | project, run | The resources the instance, a project or a run uses. `-f` refreshes every `--interval` (15s). |
 | `upload <entity> [id]` | artifact, dataitem, model | Upload a file or folder (`-f`) into an entity, or into a new one named with `-n`. Core assigns the path when there is none; the entity ends `READY`, or `ERROR` with the cause. `--add` adds files to the folder of an entity, also when `READY`; `--overwrite` replaces files that exist. |
@@ -99,6 +106,32 @@ Commands on entities inside a project take `-p, --project`, or the project in th
 dhcli get run <run-id> --relationships -p my-project
 dhcli get model -n my-model --metrics -o json -p my-project
 ```
+
+#### Code of functions and workflows
+
+In the definition of a function or a workflow, `spec.source.source` may be a local path, relative to
+the current folder. `create` puts the code where Core finds it, as the Python SDK does:
+
+| `spec.source.source` | What `create` does |
+| --- | --- |
+| a file (`.py`, `.sql` for dbt, any file for a container) | stores the code in `spec.source.base64` |
+| a folder, or a `.zip` file | uploads it as an archive to the default store of the project, or of the environment, and sets `source` to its `zip+s3://` path |
+| a URL (`git+https://`, `http(s)://`, `zip+http(s)://`, `s3://`, `zip+s3://`) | leaves it: Core fetches it |
+
+```yaml
+name: hello
+kind: python
+spec:
+  python_version: PYTHON3_12
+  source:
+    source: hello.py
+    handler: main
+```
+
+The archive of a folder leaves out symbolic links, virtual environments (`.venv`), and files and
+folders known to hold credentials, such as `.env`, `.env.*`, `.dhcore.ini`, `.npmrc`, `.git` and `.aws`. `lang` is
+set when missing, and kinds that run a Python function require `handler`. A `flower-app` has its code in
+`spec.fab_source`: name its files with `client_src` and `server_src`, as in the SDK.
 
 Extensions are created and listed through the project or entity they extend, and read,
 updated and deleted by id:
@@ -132,8 +165,8 @@ Upload progress is shown on a terminal; with `-v` a line per file is kept.
 | --- | --- |
 | `run <task>` | Run a function, the latest version by name (`-n, --fn-name`) or by id (`-i, --fn-id`): the same as `run function -t <task>`. The task is its kind (`python+job`) or its action only (`job`). |
 | `stop <id>` | Stop a run. |
-| `resume <id>` | Resume a stopped run. |
-| `log <id>` | Print the log of a run, one container at a time: `-c` chooses it, by default the first one; the containers are listed on stderr. `-f` follows the log until Ctrl+C. |
+| `resume <id>` | Resume a stopped run; Core refuses for most kinds. |
+| `log <id>` | Print the log of a run, one container at a time: `-c` chooses it, by default the one running the function's code; the containers are listed on stderr. Of a container started again, the last attempt is printed. `--tail` prints only the last lines. `-f` follows the log until Ctrl+C. |
 | `services` | List the services: serve runs, `RUNNING` unless `-s` is given, with their URL. Filtered by `-n` and `-k`. |
 | `proxy [run-id]` | Open the browser on the service a run exposes, authenticated with the environment's proxy; the browser then talks to the service directly. |
 | `port-forward [run-id]` | Forward a local port (`-l`, default: a free one) to the service a run exposes, through the environment's proxy, renewing the credentials as they expire. Listens on loopback unless `--address` is given. |
