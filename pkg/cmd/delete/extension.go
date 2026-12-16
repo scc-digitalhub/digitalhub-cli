@@ -30,6 +30,6 @@ func extensionCmd() *cobra.Command {
 			return extension.Delete(cmd.Context(), env, cmd.InOrStdin(), cmd.OutOrStdout(), args[0], o)
 		},
 	}
-	bindFlags(cmd, &o, true, false)
+	bindFlags(cmd, &o)
 	return cmd
 }

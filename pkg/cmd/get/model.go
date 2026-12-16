@@ -30,6 +30,6 @@ func modelCmd() *cobra.Command {
 			return model.Get(cmd.Context(), env, cmd.OutOrStdout(), arg(args), o)
 		},
 	}
-	bindFlags(cmd, &o, true, true, handler.Relationships, handler.Metrics, handler.Extensions, handler.FilesInfo, handler.Labels)
+	bindFlags(cmd, &o, handler.Relationships, handler.Metrics, handler.Extensions, handler.FilesInfo, handler.Labels)
 	return cmd
 }

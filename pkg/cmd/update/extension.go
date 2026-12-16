@@ -30,7 +30,7 @@ func extensionCmd() *cobra.Command {
 			return extension.Update(cmd.Context(), env, cmd.OutOrStdout(), args[0], o)
 		},
 	}
-	bindFlags(cmd, &o, true)
+	bindFlags(cmd, &o)
 	// Core replaces extensions whole: there is no spec to force
 	_ = cmd.Flags().MarkHidden("force")
 	return cmd

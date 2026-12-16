@@ -30,6 +30,6 @@ func functionCmd() *cobra.Command {
 			return function.Get(cmd.Context(), env, cmd.OutOrStdout(), arg(args), o)
 		},
 	}
-	bindFlags(cmd, &o, true, true, handler.Relationships, handler.Extensions, handler.Labels)
+	bindFlags(cmd, &o, handler.Relationships, handler.Extensions, handler.Labels)
 	return cmd
 }

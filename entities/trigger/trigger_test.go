@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"dhcli/entities/trigger"
+	del "dhcli/handlers/delete"
 	"dhcli/handlers/run"
 	"dhcli/handlers/stop"
 	"dhcli/internal/corestub"
@@ -43,5 +44,15 @@ func TestRunAndStopByName(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "trigger t (id1): stopped, state STOPPED") {
 		t.Errorf("output %q", out.String())
+	}
+}
+
+// TestDeleteByNameIsRefused checks that no request is sent: Core does not delete triggers by name.
+func TestDeleteByNameIsRefused(t *testing.T) {
+	stub, env := corestub.Env(t)
+	stub.Seed(base, map[string]any{"name": "t", "kind": "scheduler"})
+	err := trigger.Delete(context.Background(), env, nil, &bytes.Buffer{}, "", del.Options{Project: "p1", Name: "t", Yes: true})
+	if err == nil || !strings.Contains(err.Error(), "by id only") || len(stub.Requests) != 0 {
+		t.Errorf("error %v, requests %v", err, stub.Requests)
 	}
 }

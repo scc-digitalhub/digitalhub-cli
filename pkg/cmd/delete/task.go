@@ -30,6 +30,6 @@ func taskCmd() *cobra.Command {
 			return task.Delete(cmd.Context(), env, cmd.InOrStdin(), cmd.OutOrStdout(), arg(args), o)
 		},
 	}
-	bindFlags(cmd, &o, true, false)
+	bindFlags(cmd, &o)
 	return cmd
 }

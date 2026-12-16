@@ -7,6 +7,7 @@
 package list
 
 import (
+	"dhcli/entities"
 	"dhcli/output"
 
 	handler "dhcli/handlers/list"
@@ -30,13 +31,15 @@ func Command() *cobra.Command {
 	return cmd
 }
 
-// bindFlags adds the flags every list command takes; scoped adds -p, versioned adds --name.
-func bindFlags(cmd *cobra.Command, o *handler.Options, scoped, versioned bool) {
+// bindFlags adds the flags every list command takes, and the ones the entity cmd is named after
+// allows: -p inside a project, --name for all versions when Core keeps them.
+func bindFlags(cmd *cobra.Command, o *handler.Options) {
+	e := entities.Must(cmd.Name())
 	f := cmd.Flags()
-	if scoped {
+	if e.Scoped {
 		f.StringVarP(&o.Project, "project", "p", "", "project (default $PROJECT_NAME)")
 	}
-	if versioned {
+	if e.Versions {
 		f.StringVarP(&o.Name, "name", "n", "", "list every version with this name")
 	} else {
 		f.StringVarP(&o.Name, "name", "n", "", "filter by name")

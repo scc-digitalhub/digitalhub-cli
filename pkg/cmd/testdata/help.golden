@@ -277,10 +277,9 @@ aliases: tasks
   -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete trigger
-dhcli delete trigger [id] [flags]
-Delete a trigger by id, or every version with a name
+dhcli delete trigger <id> [flags]
+Delete a trigger by id
 aliases: triggers
-  -n, --name string         delete every version with this name, instead of an id
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -670,7 +669,7 @@ List triggers
 aliases: triggers
       --function string   filter by function key
   -k, --kind string       filter by kind
-  -n, --name string       list every version with this name
+  -n, --name string       filter by name
   -o, --out string        output format (short, json, yaml)
   -p, --project string    project (default $PROJECT_NAME)
   -s, --state string      filter by state

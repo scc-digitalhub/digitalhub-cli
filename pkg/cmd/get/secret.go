@@ -31,8 +31,8 @@ func secretCmd() *cobra.Command {
 			return secret.Get(cmd.Context(), env, cmd.OutOrStdout(), arg(args), o, showValue)
 		},
 	}
-	bindFlags(cmd, &o, true, false)
-	cmd.Flags().StringVarP(&o.Name, "name", "n", "", "get the secret with this name (same as the argument)")
+	bindFlags(cmd, &o)
+	cmd.Flags().Lookup("name").Usage = "get the secret with this name (same as the argument)"
 	cmd.Flags().BoolVar(&showValue, "show-value", false, "also print the value")
 	return cmd
 }

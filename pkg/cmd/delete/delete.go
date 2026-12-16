@@ -7,6 +7,7 @@
 package delete
 
 import (
+	"dhcli/entities"
 	handler "dhcli/handlers/delete"
 
 	"github.com/spf13/cobra"
@@ -35,13 +36,15 @@ once the deletion has started.`,
 	return cmd
 }
 
-// bindFlags adds the flags every delete command takes; scoped adds -p, versioned adds --name.
-func bindFlags(cmd *cobra.Command, o *handler.Options, scoped, versioned bool) {
+// bindFlags adds the flags every delete command takes, and the ones the entity cmd is named after
+// allows: -p inside a project, --name when Core keeps versions.
+func bindFlags(cmd *cobra.Command, o *handler.Options) {
+	e := entities.Must(cmd.Name())
 	f := cmd.Flags()
-	if scoped {
+	if e.Scoped {
 		f.StringVarP(&o.Project, "project", "p", "", "project (default $PROJECT_NAME)")
 	}
-	if versioned {
+	if e.Versions {
 		f.StringVarP(&o.Name, "name", "n", "", "delete every version with this name, instead of an id")
 	}
 	f.BoolVarP(&o.Yes, "yes", "y", false, "do not ask for confirmation")

@@ -7,6 +7,7 @@
 package update
 
 import (
+	"dhcli/entities"
 	"dhcli/output"
 
 	handler "dhcli/handlers/update"
@@ -30,10 +31,11 @@ func Command() *cobra.Command {
 	return cmd
 }
 
-// bindFlags adds the flags every update command takes; scoped adds -p.
-func bindFlags(cmd *cobra.Command, o *handler.Options, scoped bool) {
+// bindFlags adds the flags every update command takes, and -p when the entity cmd is named after is
+// inside a project.
+func bindFlags(cmd *cobra.Command, o *handler.Options) {
 	f := cmd.Flags()
-	if scoped {
+	if entities.Must(cmd.Name()).Scoped {
 		f.StringVarP(&o.Project, "project", "p", "", "project (default $PROJECT_NAME)")
 	}
 	f.StringVarP(&o.File, "file", "f", "", "YAML or JSON file with the whole object (required)")

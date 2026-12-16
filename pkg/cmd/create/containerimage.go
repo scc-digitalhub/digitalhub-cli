@@ -30,6 +30,6 @@ func containerimageCmd() *cobra.Command {
 			return containerimage.Create(cmd.Context(), env, cmd.OutOrStdout(), o)
 		},
 	}
-	bindFlags(cmd, &o, true)
+	bindFlags(cmd, &o)
 	return cmd
 }

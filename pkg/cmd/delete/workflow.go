@@ -30,6 +30,6 @@ func workflowCmd() *cobra.Command {
 			return workflow.Delete(cmd.Context(), env, cmd.InOrStdin(), cmd.OutOrStdout(), arg(args), o)
 		},
 	}
-	bindFlags(cmd, &o, true, true)
+	bindFlags(cmd, &o)
 	return cmd
 }
