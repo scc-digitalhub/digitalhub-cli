@@ -769,21 +769,25 @@ Resume a stopped run
 ## dhcli run
 dhcli run <task> [flags]
 Run a function, or with a subcommand a function, a workflow or a trigger
-  -f, --file string      YAML or JSON run definition: its name, metadata and spec are used
-  -i, --fn-id string     id of the function, instead of its name
-  -n, --fn-name string   name of the function: its latest version
-  -o, --out string       output format (short, json, yaml)
-  -p, --project string   project (default $PROJECT_NAME)
+  -f, --file string         YAML or JSON run definition: its name, metadata and spec are used
+  -i, --fn-id string        id of the function, instead of its name
+  -n, --fn-name string      name of the function: its latest version
+  -o, --out string          output format (short, json, yaml)
+  -p, --project string      project (default $PROJECT_NAME)
+      --timeout duration    how long to wait before giving up; the run goes on (default: until interrupted)
+      --wait[=true|false]   wait until the run is done, as dhcli wait run does
 
 ## dhcli run function
 dhcli run function [id] [flags]
 Run a task of a function, by id or the latest version by name
 aliases: functions
-  -f, --file string      YAML or JSON run definition: its name, metadata and spec are used
-  -n, --name string      run the latest version with this name, instead of an id
-  -o, --out string       output format (short, json, yaml)
-  -p, --project string   project (default $PROJECT_NAME)
-  -t, --task string      task to run: its kind (python+job) or only its action (job)
+  -f, --file string         YAML or JSON run definition: its name, metadata and spec are used
+  -n, --name string         run the latest version with this name, instead of an id
+  -o, --out string          output format (short, json, yaml)
+  -p, --project string      project (default $PROJECT_NAME)
+  -t, --task string         task to run: its kind (python+job) or only its action (job)
+      --timeout duration    how long to wait before giving up; the run goes on (default: until interrupted)
+      --wait[=true|false]   wait until the run is done, as dhcli wait run does
 
 ## dhcli run trigger
 dhcli run trigger [id] [flags]
@@ -797,11 +801,13 @@ aliases: triggers
 dhcli run workflow [id] [flags]
 Run a task of a workflow, by id or the latest version by name
 aliases: workflows
-  -f, --file string      YAML or JSON run definition: its name, metadata and spec are used
-  -n, --name string      run the latest version with this name, instead of an id
-  -o, --out string       output format (short, json, yaml)
-  -p, --project string   project (default $PROJECT_NAME)
-  -t, --task string      task to run: its kind (python+job) or only its action (job)
+  -f, --file string         YAML or JSON run definition: its name, metadata and spec are used
+  -n, --name string         run the latest version with this name, instead of an id
+  -o, --out string          output format (short, json, yaml)
+  -p, --project string      project (default $PROJECT_NAME)
+  -t, --task string         task to run: its kind (python+job) or only its action (job)
+      --timeout duration    how long to wait before giving up; the run goes on (default: until interrupted)
+      --wait[=true|false]   wait until the run is done, as dhcli wait run does
 
 ## dhcli schema
 dhcli schema <entity> [kind] [flags]
@@ -989,4 +995,16 @@ aliases: models
 ## dhcli use
 dhcli use <environment> [flags]
 Make an environment the default
+
+## dhcli wait
+dhcli wait <entity> [flags]
+Wait until a run is done
+
+## dhcli wait run
+dhcli wait run <id> [flags]
+Wait until a run is done and print what came out of it
+aliases: runs
+  -o, --out string         output format (short, json, yaml)
+  -p, --project string     project (default $PROJECT_NAME)
+      --timeout duration   how long to wait before giving up; the run goes on (default: until interrupted)
 

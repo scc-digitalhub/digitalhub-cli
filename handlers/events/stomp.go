@@ -73,3 +73,15 @@ func (s stompLogger) Debug(m string)   { s.l.Debug("[STOMP] " + m) }
 func (s stompLogger) Info(m string)    { s.l.Debug("[STOMP] " + m) }
 func (s stompLogger) Warning(m string) { s.l.Debug("[STOMP] WARN " + m) }
 func (s stompLogger) Error(m string)   { s.l.Debug("[STOMP] ERR " + m) }
+
+// silentLogger drops the messages of the STOMP library.
+type silentLogger struct{}
+
+func (silentLogger) Debugf(string, ...interface{})   {}
+func (silentLogger) Infof(string, ...interface{})    {}
+func (silentLogger) Warningf(string, ...interface{}) {}
+func (silentLogger) Errorf(string, ...interface{})   {}
+func (silentLogger) Debug(string)                    {}
+func (silentLogger) Info(string)                     {}
+func (silentLogger) Warning(string)                  {}
+func (silentLogger) Error(string)                    {}

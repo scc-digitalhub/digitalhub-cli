@@ -7,6 +7,7 @@ package run
 import (
 	"dhcli/entities/workflow"
 	"dhcli/environment"
+	"dhcli/pkg/cmd/wait"
 
 	handler "dhcli/handlers/run"
 
@@ -26,6 +27,9 @@ func workflowCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			env, err := environment.Load()
 			if err != nil {
+				return err
+			}
+			if err := wait.Prepare(cmd, &o); err != nil {
 				return err
 			}
 			return workflow.Run(cmd.Context(), env, cmd.OutOrStdout(), arg(args), o)

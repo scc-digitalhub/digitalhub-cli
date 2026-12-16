@@ -7,6 +7,7 @@ package run
 import (
 	"dhcli/entities/function"
 	"dhcli/environment"
+	"dhcli/pkg/cmd/wait"
 
 	handler "dhcli/handlers/run"
 
@@ -26,6 +27,9 @@ func functionCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			env, err := environment.Load()
 			if err != nil {
+				return err
+			}
+			if err := wait.Prepare(cmd, &o); err != nil {
 				return err
 			}
 			return function.Run(cmd.Context(), env, cmd.OutOrStdout(), arg(args), o)

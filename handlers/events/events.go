@@ -54,16 +54,51 @@ func Run[D models.WithBase](ctx context.Context, env *environment.Env, w, errw i
 	if err != nil {
 		return err
 	}
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	destination := Destination(o.Project, resource, id)
+	subscribed := func() {
+		fmt.Fprintf(errw, "Subscribed to %s: waiting for events (Ctrl+C to stop)\n", destination)
+	}
+	return Stream(ctx, env, destination, subscribed, func(body []byte) {
+		var ev event
+		if err := json.Unmarshal(body, &ev); err != nil {
+			fmt.Fprintf(errw, "warning: could not parse a message: %v\n", err)
+			return
+		}
+		record := []byte(ev.Record)
+		if len(record) == 0 {
+			record = body
+		}
+		var d D
+		if err := json.Unmarshal(record, &d); err != nil {
+			fmt.Fprintf(errw, "warning: could not parse an event: %v\n", err)
+			return
+		}
+		if !matches(d, o) {
+			return
+		}
+		if err := printEvent(w, f, d); err != nil {
+			fmt.Fprintf(errw, "warning: could not print an event: %v\n", err)
+		}
+	})
+}
+
+// Stream subscribes to destination, calls subscribed, then onMessage with the body of every
+// message, until ctx is done (returning nil) or Core ends the stream.
+func Stream(ctx context.Context, env *environment.Env, destination string, subscribed func(), onMessage func(body []byte)) error {
 	wsURL, err := websocketURL(env.Endpoint())
 	if err != nil {
 		return fmt.Errorf("could not derive the WebSocket URL from %q: %w", env.Endpoint(), err)
 	}
-	destination := Destination(o.Project, resource, id)
 
 	wsConn, _, err := websocket.DefaultDialer.DialContext(ctx, wsURL, http.Header{})
 	if err != nil {
 		return fmt.Errorf("WebSocket dial failed: %w", err)
 	}
+	// Closing the WebSocket unblocks the STOMP reader, which closes sub.C and ends the loop.
+	defer context.AfterFunc(ctx, func() { wsConn.Close() })()
 	opts := []func(*stomp.Conn) error{
 		stomp.ConnOpt.AcceptVersion(stomp.V12),
 		stomp.ConnOpt.HeartBeat(10*time.Second, 10*time.Second),
@@ -73,6 +108,9 @@ func Run[D models.WithBase](ctx context.Context, env *environment.Env, w, errw i
 	}
 	if utils.IsTraceMode() {
 		opts = append(opts, stomp.ConnOpt.Logger(stompLogger{utils.GetGlobalLogger()}))
+	} else {
+		// its errors are returned; by default it also prints them, even when the stream just ends
+		opts = append(opts, stomp.ConnOpt.Logger(silentLogger{}))
 	}
 	conn, err := stomp.Connect(&wsNetConn{conn: wsConn, trace: utils.IsTraceMode()}, opts...)
 	if err != nil {
@@ -86,15 +124,9 @@ func Run[D models.WithBase](ctx context.Context, env *environment.Env, w, errw i
 		return fmt.Errorf("STOMP subscribe to %q failed: %w", destination, err)
 	}
 	defer sub.Unsubscribe()
-	fmt.Fprintf(errw, "Subscribed to %s: waiting for events (Ctrl+C to stop)\n", destination)
-
-	// Closing the WebSocket unblocks the STOMP reader, which closes sub.C and ends the loop.
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	go func() {
-		<-ctx.Done()
-		wsConn.Close()
-	}()
+	if subscribed != nil {
+		subscribed()
+	}
 
 	for msg := range sub.C {
 		if msg.Err != nil {
@@ -105,26 +137,7 @@ func Run[D models.WithBase](ctx context.Context, env *environment.Env, w, errw i
 			// Core refused the subscription, or closed the session (e.g. its credentials expired).
 			return fmt.Errorf("the events stream of %q was closed: %w", destination, msg.Err)
 		}
-		var ev event
-		if err := json.Unmarshal(msg.Body, &ev); err != nil {
-			fmt.Fprintf(errw, "warning: could not parse a message: %v\n", err)
-			continue
-		}
-		record := []byte(ev.Record)
-		if len(record) == 0 {
-			record = msg.Body
-		}
-		var d D
-		if err := json.Unmarshal(record, &d); err != nil {
-			fmt.Fprintf(errw, "warning: could not parse an event: %v\n", err)
-			continue
-		}
-		if !matches(d, o) {
-			continue
-		}
-		if err := printEvent(w, f, d); err != nil {
-			fmt.Fprintf(errw, "warning: could not print an event: %v\n", err)
-		}
+		onMessage(msg.Body)
 	}
 	return nil
 }

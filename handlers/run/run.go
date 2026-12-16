@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strings"
 
+	"dhcli/environment"
 	"dhcli/handlers/get"
 	"dhcli/input"
 	"dhcli/output"
@@ -37,8 +38,16 @@ type Options struct {
 	File string
 	// Object is the run definition itself, instead of File.
 	Object map[string]any
+	// Wait waits until the run is done. Only for Execute's callers, as Waiting below.
+	Wait    bool
+	Waiting Waiting
+	// Renew returns the environment with new credentials, for a wait that outlives the token.
+	Renew  func() (*environment.Env, error)
 	Output string
 }
+
+// Reserved are the fields of a run's spec that are set by dhcli or by Core, never by the user.
+var Reserved = []string{"task", "function", "workflow", "local_execution"}
 
 // Creator creates runs: the run entity service.
 type Creator[R any] interface {
@@ -46,24 +55,26 @@ type Creator[R any] interface {
 }
 
 // Execute creates a run of the function or workflow with id, or the latest version named o.Name,
-// for the task o.Task. field is the spec field that references the executable (function or
-// workflow). Core finds the task of that kind for the executable, or creates it.
-func Execute[E, R models.WithBase](ctx context.Context, w io.Writer, executables get.Getter[E], runs Creator[R], field, id string, o Options) error {
+// for the task o.Task, and prints it; with o.Wait only in the short format, as the caller prints
+// the outcome. field is the spec field that references the executable (function or workflow).
+// Core finds the task of that kind for the executable, or creates it.
+func Execute[E, R models.WithBase](ctx context.Context, w io.Writer, executables get.Getter[E], runs Creator[R], field, id string, o Options) (R, error) {
+	var zero R
 	f, err := output.ParseFormat(o.Output)
 	if err != nil {
-		return err
+		return zero, err
 	}
 	if o.Task == "" {
-		return errors.New("a task is required: use -t, e.g. -t job")
+		return zero, errors.New("a task is required: use -t, e.g. -t job")
 	}
 	e, err := get.Find(ctx, executables, id, o.Name)
 	if err != nil {
-		return err
+		return zero, err
 	}
 
 	def, err := input.Object(o.File, o.Object)
 	if err != nil {
-		return err
+		return zero, err
 	}
 	spec, _ := def["spec"].(map[string]any)
 	if spec == nil {
@@ -81,9 +92,12 @@ func Execute[E, R models.WithBase](ctx context.Context, w io.Writer, executables
 	}
 	created, err := start(ctx, runs, body)
 	if err != nil {
-		return err
+		return zero, err
 	}
-	return output.Write(w, f, created, func(w io.Writer) error {
+	if o.Wait && f != output.Short {
+		return created, nil // the outcome is printed instead
+	}
+	return created, output.Write(w, f, created, func(w io.Writer) error {
 		return output.Done(w, "run", created, "created for "+task+" of "+e.GetName())
 	})
 }
