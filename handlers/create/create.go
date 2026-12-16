@@ -29,6 +29,9 @@ type Options struct {
 	Kind        string
 	Description string
 	Labels      []string
+	// LocalPath, when set, is asked for a local path in the definition before it is read: see
+	// source.Store.Resolve. Only for functions and workflows.
+	LocalPath func(path string) (string, error)
 	// ResetID removes the id of the file, so that Core assigns a new one.
 	ResetID bool
 	Output  string
