@@ -883,71 +883,79 @@ Replace an entity with the whole object of a file
 dhcli update artifact <id> [flags]
 Replace an artifact with the whole object of a file
 aliases: artifacts
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update containerimage
 dhcli update containerimage <id> [flags]
 Replace a container image with the whole object of a file
 aliases: containerimages
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update dataitem
 dhcli update dataitem <id> [flags]
 Replace a data item with the whole object of a file
 aliases: dataitems
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update extension
 dhcli update extension <id> [flags]
 Replace an extension with the one in a file
 aliases: extensions
-  -f, --file string      YAML or JSON file with the whole object (required)
-  -o, --out string       output format (short, json, yaml)
-  -p, --project string   project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update function
 dhcli update function <id> [flags]
 Replace a function with the whole object of a file
 aliases: functions
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update model
 dhcli update model <id> [flags]
 Replace a model with the whole object of a file
 aliases: models
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update project
 dhcli update project <name> [flags]
 Replace a project with the whole object of a file
 aliases: projects
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
 
 ## dhcli update run
 dhcli update run <id> [flags]
 Replace a run with the whole object of a file
 aliases: runs
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update secret
 dhcli update secret [name|id] [flags]
@@ -965,28 +973,31 @@ aliases: secrets
 dhcli update task <id> [flags]
 Replace a task with the whole object of a file
 aliases: tasks
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update trigger
 dhcli update trigger <id> [flags]
 Replace a trigger with the whole object of a file
 aliases: triggers
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli update workflow
 dhcli update workflow <id> [flags]
 Replace a workflow with the whole object of a file
 aliases: workflows
-  -f, --file string          YAML or JSON file with the whole object (required)
-      --force[=true|false]   also replace the spec; requires the owner or an admin
-  -o, --out string           output format (short, json, yaml)
-  -p, --project string       project (default $PROJECT_NAME)
+  -f, --file string                YAML or JSON file with the whole object (required)
+      --force[=true|false]         also replace the spec; requires the owner or an admin
+      --keep-status[=true|false]   keep the stored status, whatever the file says
+  -o, --out string                 output format (short, json, yaml)
+  -p, --project string             project (default $PROJECT_NAME)
 
 ## dhcli upload
 dhcli upload <entity> [flags]

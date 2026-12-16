@@ -25,13 +25,17 @@ type Options struct {
 	File string
 	// Object is the whole object itself, instead of File.
 	Object map[string]any
+	// KeepStatus keeps the stored status, whatever the object says: for an object that comes from
+	// one shown without its whole status, which Core would replace.
+	KeepStatus bool
 	// Force also replaces a spec Core otherwise keeps; it requires the owner or an admin.
 	Force  bool
 	Output string
 }
 
-// Updater replaces DTOs: an entity service.
+// Updater reads and replaces DTOs: an entity service.
 type Updater[D any] interface {
+	Get(ctx context.Context, id string) (D, error)
 	Update(ctx context.Context, id string, dto D, force bool) (D, error)
 }
 
@@ -63,6 +67,11 @@ func Run[D models.WithBase](ctx context.Context, w io.Writer, svc Updater[D], wh
 	if err != nil {
 		return err
 	}
+	if o.KeepStatus {
+		if dto, err = withStoredStatus(ctx, svc, id, dto); err != nil {
+			return err
+		}
+	}
 	updated, err := svc.Update(ctx, id, dto, o.Force)
 	if err != nil {
 		return err
@@ -70,4 +79,22 @@ func Run[D models.WithBase](ctx context.Context, w io.Writer, svc Updater[D], wh
 	return output.Write(w, f, updated, func(w io.Writer) error {
 		return output.Done(w, what, updated, "updated")
 	})
+}
+
+// withStoredStatus returns dto with the status stored for id.
+func withStoredStatus[D models.WithBase](ctx context.Context, svc Updater[D], id string, dto D) (D, error) {
+	stored, err := svc.Get(ctx, id)
+	if err != nil {
+		return dto, err
+	}
+	status, ok := any(stored).(models.WithStatus)
+	if !ok {
+		return dto, nil
+	}
+	m, err := input.Convert[map[string]any](dto)
+	if err != nil {
+		return dto, err
+	}
+	m["status"] = status.GetStatus()
+	return input.Convert[D](m)
 }

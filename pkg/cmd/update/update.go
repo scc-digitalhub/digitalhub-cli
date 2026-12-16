@@ -40,6 +40,7 @@ func bindFlags(cmd *cobra.Command, o *handler.Options) {
 	}
 	f.StringVarP(&o.File, "file", "f", "", "YAML or JSON file with the whole object (required)")
 	f.BoolVar(&o.Force, "force", false, "also replace the spec; requires the owner or an admin")
+	f.BoolVar(&o.KeepStatus, "keep-status", false, "keep the stored status, whatever the file says")
 	f.StringVarP(&o.Output, "out", "o", "", output.FormatUsage)
 	_ = cmd.MarkFlagRequired("file")
 }
