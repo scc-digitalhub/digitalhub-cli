@@ -562,8 +562,10 @@ dhcli list artifact [flags]
 List artifacts
 aliases: artifacts
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      list every version with this name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -573,8 +575,10 @@ List container images
 aliases: containerimages
       --image string     filter by container image
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      list every version with this name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -583,8 +587,10 @@ dhcli list dataitem [flags]
 List data items
 aliases: dataitems
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      list every version with this name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -593,8 +599,10 @@ dhcli list extension <parent> <parent-id> [flags]
 List the extensions of a project or of an entity
 aliases: extensions
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      filter by name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -603,8 +611,10 @@ dhcli list function [flags]
 List functions
 aliases: functions
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      list every version with this name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -613,8 +623,10 @@ dhcli list model [flags]
 List models
 aliases: models
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      list every version with this name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -623,8 +635,10 @@ dhcli list project [flags]
 List projects
 aliases: projects
   -k, --kind string    filter by kind
+      --limit int      list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string    filter by name
   -o, --out string     output format (short, json, yaml)
+      --page int       with --limit: which group of that many entities to list, from 0
   -s, --state string   filter by state
 
 ## dhcli list run
@@ -634,8 +648,10 @@ aliases: runs
       --action string     filter by action, e.g. build, job, serve
       --function string   filter by function key
   -k, --kind string       filter by kind
+      --limit int         list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string       filter by name
   -o, --out string        output format (short, json, yaml)
+      --page int          with --limit: which group of that many entities to list, from 0
   -p, --project string    project (default $PROJECT_NAME)
   -s, --state string      filter by state
       --task string       filter by task key
@@ -646,8 +662,10 @@ dhcli list secret [flags]
 List secrets, without their values
 aliases: secrets
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      filter by name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 
@@ -657,8 +675,10 @@ List tasks
 aliases: tasks
       --function string   filter by function key
   -k, --kind string       filter by kind
+      --limit int         list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string       filter by name
   -o, --out string        output format (short, json, yaml)
+      --page int          with --limit: which group of that many entities to list, from 0
   -p, --project string    project (default $PROJECT_NAME)
   -s, --state string      filter by state
       --workflow string   filter by workflow key
@@ -669,8 +689,10 @@ List triggers
 aliases: triggers
       --function string   filter by function key
   -k, --kind string       filter by kind
+      --limit int         list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string       filter by name
   -o, --out string        output format (short, json, yaml)
+      --page int          with --limit: which group of that many entities to list, from 0
   -p, --project string    project (default $PROJECT_NAME)
   -s, --state string      filter by state
       --task string       filter by task key
@@ -681,8 +703,10 @@ dhcli list workflow [flags]
 List workflows
 aliases: workflows
   -k, --kind string      filter by kind
+      --limit int        list only the entities updated last, as many as this, the last first (default: all, oldest update first)
   -n, --name string      list every version with this name
   -o, --out string       output format (short, json, yaml)
+      --page int         with --limit: which group of that many entities to list, from 0
   -p, --project string   project (default $PROJECT_NAME)
   -s, --state string     filter by state
 

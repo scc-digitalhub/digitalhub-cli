@@ -46,5 +46,7 @@ func bindFlags(cmd *cobra.Command, o *handler.Options) {
 	}
 	f.StringVarP(&o.Kind, "kind", "k", "", "filter by kind")
 	f.StringVarP(&o.State, "state", "s", "", "filter by state")
+	f.IntVar(&o.Limit, "limit", 0, "list only the entities updated last, as many as this, the last first (default: all, oldest update first)")
+	f.IntVar(&o.Skip, "page", 0, "with --limit: which group of that many entities to list, from 0")
 	f.StringVarP(&o.Output, "out", "o", "", output.FormatUsage)
 }
