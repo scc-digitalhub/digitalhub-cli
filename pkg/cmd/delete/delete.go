@@ -9,6 +9,7 @@ package delete
 import (
 	"dhcli/entities"
 	handler "dhcli/handlers/delete"
+	"dhcli/output"
 
 	"github.com/spf13/cobra"
 )
@@ -49,6 +50,7 @@ func bindFlags(cmd *cobra.Command, o *handler.Options) {
 	}
 	f.BoolVarP(&o.Yes, "yes", "y", false, "do not ask for confirmation")
 	f.BoolVar(&o.Wait, "wait", true, "wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started")
+	f.StringVarP(&o.Output, "out", "o", "", output.FormatUsage)
 	f.DurationVar(&o.Timeout, "timeout", 0, "how long to wait before giving up; the deletion continues (default: until interrupted)")
 }
 
