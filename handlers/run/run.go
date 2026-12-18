@@ -31,7 +31,7 @@ type Options struct {
 	// Task is the kind of task to run, e.g. python+job, or only its action (job), which is
 	// prefixed with the runtime of the function or workflow. Only for Execute.
 	Task string
-	// File is a run definition: its name, metadata and spec are used. Only for Execute.
+	// File is a run definition: its name, metadata, spec and extensions are used. Only for Execute.
 	File   string
 	Output string
 }
@@ -72,7 +72,7 @@ func Execute[E, R models.WithBase](ctx context.Context, w io.Writer, executables
 	spec[field] = Reference(e)
 
 	body := map[string]any{"kind": task + ":run", "project": e.GetProject(), "spec": spec}
-	for _, k := range []string{"name", "metadata"} {
+	for _, k := range []string{"name", "metadata", "extensions"} {
 		if v, ok := def[k]; ok {
 			body[k] = v
 		}

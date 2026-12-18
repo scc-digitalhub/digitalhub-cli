@@ -29,9 +29,9 @@ type Trigger struct {
 	models.Status   `json:"status,omitempty"`
 }
 
-// Client is what Core exposes for triggers: TriggerContextController (entity) and TriggerLifecycleController (lifecycle).
+// Client is what Core exposes for triggers, which have no versions (TriggerEntityServiceImpl): TriggerContextController (entity) and TriggerLifecycleController (lifecycle).
 type Client struct {
-	*entity.Versionable[Trigger]
+	*entity.Service[Trigger]
 	// Lifecycle performs the actions of the entity's lifecycle.
 	Lifecycle *lifecycle.Manager[Trigger]
 }
@@ -40,7 +40,7 @@ type Client struct {
 func New(c *core.Client, project string) Client {
 	base := core.ContextPath(project, Resource)
 	return Client{
-		Versionable: entity.NewVersionable[Trigger](c, base),
-		Lifecycle:   lifecycle.New[Trigger](c, base),
+		Service:   entity.New[Trigger](c, base),
+		Lifecycle: lifecycle.New[Trigger](c, base),
 	}
 }

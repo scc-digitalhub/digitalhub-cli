@@ -18,10 +18,10 @@ func init() { register(triggerCmd) }
 func triggerCmd() *cobra.Command {
 	var o handler.Options
 	cmd := &cobra.Command{
-		Use:     "trigger [id]",
+		Use:     "trigger <id>",
 		Aliases: []string{"triggers"},
-		Short:   "Print a trigger by id, or its latest version by name",
-		Args:    cobra.MaximumNArgs(1),
+		Short:   "Print a trigger by id",
+		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			env, err := environment.Load()
 			if err != nil {
@@ -30,6 +30,6 @@ func triggerCmd() *cobra.Command {
 			return trigger.Get(cmd.Context(), env, cmd.OutOrStdout(), arg(args), o)
 		},
 	}
-	bindFlags(cmd, &o, true, true, handler.Relationships, handler.Labels)
+	bindFlags(cmd, &o, true, false, handler.Relationships, handler.Labels)
 	return cmd
 }

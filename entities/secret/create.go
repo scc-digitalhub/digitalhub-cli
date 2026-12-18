@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"regexp"
 
 	"dhcli/environment"
 	"dhcli/handlers/create"
@@ -35,9 +36,16 @@ func Create(ctx context.Context, env *environment.Env, r io.Reader, w io.Writer,
 	return create.Run(ctx, w, creator{Client: New(env.Core(), project), value: value, set: set}, Entity, dto, o)
 }
 
-// completeSpec sets the path and the provider when missing. A path for another name is refused:
-// values are read and stored by name.
+// namePattern is what Core accepts in the key of a secret path (secret://<key>), narrower than the
+// names of other entities: the path is built from the name.
+var namePattern = regexp.MustCompile(`^[\w-]+$`)
+
+// completeSpec checks the name and sets the path and the provider when missing. A path for another
+// name is refused: values are read and stored by name.
 func completeSpec(s *Secret) error {
+	if !namePattern.MatchString(s.Name) {
+		return fmt.Errorf("invalid secret name %q: use only letters, digits, _ and -", s.Name)
+	}
 	if s.Spec == nil {
 		s.Spec = map[string]any{}
 	}

@@ -18,6 +18,7 @@ func init() { register(modelCmd) }
 func modelCmd() *cobra.Command {
 	var o handler.Options
 	var path string
+	var ready bool
 	cmd := &cobra.Command{
 		Use:     "model",
 		Aliases: []string{"models"},
@@ -28,10 +29,11 @@ func modelCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return model.Create(cmd.Context(), env, cmd.OutOrStdout(), o, path)
+			return model.Create(cmd.Context(), env, cmd.OutOrStdout(), o, path, ready)
 		},
 	}
 	bindFlags(cmd, &o, true)
 	cmd.Flags().StringVar(&path, "path", "", "location of the files (spec.path); without it Core assigns one on upload")
+	cmd.Flags().BoolVar(&ready, "ready", false, "create it READY, for data already at its spec.path: nothing to upload")
 	return cmd
 }

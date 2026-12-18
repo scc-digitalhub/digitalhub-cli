@@ -21,7 +21,7 @@ func workflowCmd() *cobra.Command {
 		Use:     "workflow [id]",
 		Aliases: []string{"workflows"},
 		Short:   "Run a task of a workflow, by id or the latest version by name",
-		Example: "  dhcli run workflow -n my-workflow -t job -f run.yaml",
+		Example: "  dhcli run workflow -n my-workflow -t pipeline -f run.yaml",
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			env, err := environment.Load()

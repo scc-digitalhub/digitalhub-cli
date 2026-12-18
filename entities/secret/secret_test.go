@@ -286,3 +286,14 @@ func TestDeleteByName(t *testing.T) {
 		t.Errorf("left %v, output %q", stub.Objects(base), out.String())
 	}
 }
+
+func TestCreateRefusesNameOutsidePathPattern(t *testing.T) {
+	stub, env := corestub.Env(t)
+	err := secret.Create(context.Background(), env, nil, &bytes.Buffer{}, create.Options{Project: "p1", Name: "my.token"}, secret.Value{})
+	if err == nil || !strings.Contains(err.Error(), "invalid secret name") {
+		t.Errorf("error %v", err)
+	}
+	if calls(stub, "POST", base) != 0 {
+		t.Error("nothing must be created")
+	}
+}

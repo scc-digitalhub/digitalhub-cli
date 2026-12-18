@@ -23,7 +23,7 @@ func TestRunByName(t *testing.T) {
 	stub.Seed("/-/p1/functions", map[string]any{"name": "f", "kind": "python"})
 	stub.Seed("/-/p1/functions", map[string]any{"name": "f", "kind": "python"})
 	file := filepath.Join(t.TempDir(), "run.yaml")
-	def := "name: r1\nmetadata:\n  labels: [x]\nspec:\n  parameters:\n    n: 1\n  task: ignored\n"
+	def := "name: r1\nmetadata:\n  labels: [x]\nspec:\n  parameters:\n    n: 1\n  task: ignored\nextensions:\n  - kind: envoygw\n"
 	if err := os.WriteFile(file, []byte(def), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -45,6 +45,9 @@ func TestRunByName(t *testing.T) {
 	}
 	if spec["task"] != "python+job" || spec["function"] != "python://p1/f:id2" || spec["parameters"] == nil {
 		t.Errorf("spec %v", spec)
+	}
+	if ext, _ := sent["extensions"].([]any); len(ext) != 1 {
+		t.Errorf("extensions %v", sent["extensions"])
 	}
 	if !strings.Contains(out.String(), "python+job of f") {
 		t.Errorf("output %q", out.String())

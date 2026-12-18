@@ -33,7 +33,7 @@ func TestCreateFromFlags(t *testing.T) {
 	stub, env := setup(t)
 	var out bytes.Buffer
 	o := create.Options{Project: "p1", Name: "a1", Description: "first", Labels: []string{"x", "y"}}
-	if err := artifact.Create(context.Background(), env, &out, o, "s3://b/k/f.csv"); err != nil {
+	if err := artifact.Create(context.Background(), env, &out, o, "s3://b/k/f.csv", false); err != nil {
 		t.Fatal(err)
 	}
 	var sent map[string]any
@@ -63,7 +63,7 @@ func TestCreateFromFileOverriddenByFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := create.Options{Project: "p1", File: file, Name: "fromflag", ResetID: true}
-	if err := artifact.Create(context.Background(), env, &bytes.Buffer{}, o, ""); err != nil {
+	if err := artifact.Create(context.Background(), env, &bytes.Buffer{}, o, "", false); err != nil {
 		t.Fatal(err)
 	}
 	var sent map[string]any
@@ -76,10 +76,23 @@ func TestCreateFromFileOverriddenByFlags(t *testing.T) {
 	}
 }
 
+func TestCreateReady(t *testing.T) {
+	stub, env := setup(t)
+	o := create.Options{Project: "p1", Name: "a1"}
+	if err := artifact.Create(context.Background(), env, &bytes.Buffer{}, o, "s3://b/k/f.csv", true); err != nil {
+		t.Fatal(err)
+	}
+	var sent map[string]any
+	_ = json.Unmarshal([]byte(stub.Last("POST").Body), &sent)
+	if st, _ := sent["status"].(map[string]any); st["state"] != "READY" {
+		t.Errorf("status %v", sent["status"])
+	}
+}
+
 func TestCreateRequiresProject(t *testing.T) {
 	_, env := setup(t)
 	t.Setenv(environment.ProjectVariable, "")
-	err := artifact.Create(context.Background(), env, &bytes.Buffer{}, create.Options{Name: "a"}, "")
+	err := artifact.Create(context.Background(), env, &bytes.Buffer{}, create.Options{Name: "a"}, "", false)
 	if err == nil || !strings.Contains(err.Error(), "project") {
 		t.Fatalf("err = %v", err)
 	}

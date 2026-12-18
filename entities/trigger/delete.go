@@ -12,7 +12,7 @@ import (
 	del "dhcli/handlers/delete"
 )
 
-// Delete deletes a trigger, or every version with a name: `dhcli delete trigger`.
+// Delete deletes a trigger by id: `dhcli delete trigger`.
 func Delete(ctx context.Context, env *environment.Env, r io.Reader, w io.Writer, id string, o del.Options) error {
 	project, err := environment.Project(o.Project)
 	if err != nil {

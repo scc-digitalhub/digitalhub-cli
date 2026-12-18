@@ -47,7 +47,7 @@ With a subcommand, run a function or a workflow, or start a trigger.`,
 	f.StringVarP(&o.Project, "project", "p", "", "project (default $PROJECT_NAME)")
 	f.StringVarP(&o.Name, "fn-name", "n", "", "name of the function: its latest version")
 	f.StringVarP(&id, "fn-id", "i", "", "id of the function, instead of its name")
-	f.StringVarP(&o.File, "file", "f", "", "YAML or JSON run definition: its name, metadata and spec are used")
+	f.StringVarP(&o.File, "file", "f", "", "YAML or JSON run definition: its name, metadata, spec and extensions are used")
 	f.StringVarP(&o.Output, "out", "o", "", output.FormatUsage)
 	cmd.MarkFlagsMutuallyExclusive("fn-name", "fn-id")
 	for _, sub := range subcommands {
@@ -56,16 +56,16 @@ With a subcommand, run a function or a workflow, or start a trigger.`,
 	return cmd
 }
 
-// bindFlags adds the flags every run command takes; executable adds -t and -f, for functions and
-// workflows.
+// bindFlags adds the flags every run command takes; executable adds -n, -t and -f, for functions
+// and workflows (versioned: -n runs the latest version).
 func bindFlags(cmd *cobra.Command, o *handler.Options, executable bool) {
 	f := cmd.Flags()
 	f.StringVarP(&o.Project, "project", "p", "", "project (default $PROJECT_NAME)")
-	f.StringVarP(&o.Name, "name", "n", "", "run the latest version with this name, instead of an id")
 	if executable {
+		f.StringVarP(&o.Name, "name", "n", "", "run the latest version with this name, instead of an id")
 		f.StringVarP(&o.Task, "task", "t", "", "task to run: its kind (python+job) or only its action (job)")
 		_ = cmd.MarkFlagRequired("task")
-		f.StringVarP(&o.File, "file", "f", "", "YAML or JSON run definition: its name, metadata and spec are used")
+		f.StringVarP(&o.File, "file", "f", "", "YAML or JSON run definition: its name, metadata, spec and extensions are used")
 	}
 	f.StringVarP(&o.Output, "out", "o", "", output.FormatUsage)
 }

@@ -101,3 +101,14 @@ func Run[D models.WithBase](ctx context.Context, w io.Writer, svc Creator[D], wh
 		return output.Done(w, what, created, "created")
 	})
 }
+
+// Ready returns status with state READY, for data the platform stores in files (artifacts, data
+// items, models) registered where it already is: Core creates the object CREATED and moves it to
+// READY within the same call, or refuses the move.
+func Ready(status models.Status) models.Status {
+	if status == nil {
+		status = models.Status{}
+	}
+	status["state"] = "READY"
+	return status
+}

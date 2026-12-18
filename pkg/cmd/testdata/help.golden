@@ -24,6 +24,7 @@ aliases: artifacts
   -o, --out string              output format (short, json, yaml)
       --path string             location of the files (spec.path); without it Core assigns one on upload
   -p, --project string          project (default $PROJECT_NAME)
+      --ready[=true|false]      create it READY, for data already at its spec.path: nothing to upload
   -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
 
 ## dhcli create containerimage
@@ -51,6 +52,7 @@ aliases: dataitems
   -o, --out string              output format (short, json, yaml)
       --path string             location of the files (spec.path); without it Core assigns one on upload
   -p, --project string          project (default $PROJECT_NAME)
+      --ready[=true|false]      create it READY, for data already at its spec.path: nothing to upload
   -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
 
 ## dhcli create extension
@@ -89,6 +91,7 @@ aliases: models
   -o, --out string              output format (short, json, yaml)
       --path string             location of the files (spec.path); without it Core assigns one on upload
   -p, --project string          project (default $PROJECT_NAME)
+      --ready[=true|false]      create it READY, for data already at its spec.path: nothing to upload
   -r, --reset-id[=true|false]   remove the id of the file, so that Core assigns a new one
 
 ## dhcli create project
@@ -277,10 +280,9 @@ aliases: tasks
   -y, --yes[=true|false]    do not ask for confirmation
 
 ## dhcli delete trigger
-dhcli delete trigger [id] [flags]
-Delete a trigger by id, or every version with a name
+dhcli delete trigger <id> [flags]
+Delete a trigger by id
 aliases: triggers
-  -n, --name string         delete every version with this name, instead of an id
   -p, --project string      project (default $PROJECT_NAME)
       --timeout duration    how long to wait before giving up; the deletion continues (default: until interrupted)
       --wait[=true|false]   wait until Core has removed the entity and what it owns, or failed to; false returns once the deletion has started (default true)
@@ -522,11 +524,10 @@ aliases: tasks
   -p, --project string   project (default $PROJECT_NAME)
 
 ## dhcli get trigger
-dhcli get trigger [id] [flags]
-Print a trigger by id, or its latest version by name
+dhcli get trigger <id> [flags]
+Print a trigger by id
 aliases: triggers
       --labels           print the labels of the entity instead of the entity
-  -n, --name string      get the latest version with this name, instead of an id
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
       --relationships    print the relationships of the entity instead of the entity
@@ -670,7 +671,7 @@ List triggers
 aliases: triggers
       --function string   filter by function key
   -k, --kind string       filter by kind
-  -n, --name string       list every version with this name
+  -n, --name string       filter by name
   -o, --out string        output format (short, json, yaml)
   -p, --project string    project (default $PROJECT_NAME)
   -s, --state string      filter by state
@@ -769,7 +770,7 @@ Resume a stopped run
 ## dhcli run
 dhcli run <task> [flags]
 Run a function, or with a subcommand a function, a workflow or a trigger
-  -f, --file string      YAML or JSON run definition: its name, metadata and spec are used
+  -f, --file string      YAML or JSON run definition: its name, metadata, spec and extensions are used
   -i, --fn-id string     id of the function, instead of its name
   -n, --fn-name string   name of the function: its latest version
   -o, --out string       output format (short, json, yaml)
@@ -779,17 +780,16 @@ Run a function, or with a subcommand a function, a workflow or a trigger
 dhcli run function [id] [flags]
 Run a task of a function, by id or the latest version by name
 aliases: functions
-  -f, --file string      YAML or JSON run definition: its name, metadata and spec are used
+  -f, --file string      YAML or JSON run definition: its name, metadata, spec and extensions are used
   -n, --name string      run the latest version with this name, instead of an id
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
   -t, --task string      task to run: its kind (python+job) or only its action (job)
 
 ## dhcli run trigger
-dhcli run trigger [id] [flags]
-Start a trigger, by id or the latest version by name
+dhcli run trigger <id> [flags]
+Start a trigger by id
 aliases: triggers
-  -n, --name string      run the latest version with this name, instead of an id
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
 
@@ -797,7 +797,7 @@ aliases: triggers
 dhcli run workflow [id] [flags]
 Run a task of a workflow, by id or the latest version by name
 aliases: workflows
-  -f, --file string      YAML or JSON run definition: its name, metadata and spec are used
+  -f, --file string      YAML or JSON run definition: its name, metadata, spec and extensions are used
   -n, --name string      run the latest version with this name, instead of an id
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
@@ -826,10 +826,9 @@ Stop a run, or with a subcommand a trigger
   -p, --project string   project (default $PROJECT_NAME)
 
 ## dhcli stop trigger
-dhcli stop trigger [id] [flags]
-Stop a trigger by id, or its latest version by name
+dhcli stop trigger <id> [flags]
+Stop a trigger by id
 aliases: triggers
-  -n, --name string      stop the latest version with this name, instead of an id
   -o, --out string       output format (short, json, yaml)
   -p, --project string   project (default $PROJECT_NAME)
 

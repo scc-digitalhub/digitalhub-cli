@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,7 +27,7 @@ import (
 
 const agentDocsBase = "https://raw.githubusercontent.com/scc-digitalhub/docs"
 
-var coreVersionPattern = regexp.MustCompile(`^v?([0-9]+)\.([0-9]+)(\.[0-9]+([A-Za-z0-9.+-]*))?$`)
+var coreVersionPattern = regexp.MustCompile(`^v?([0-9]+)\.([0-9]+)(?:\.([0-9]+)[A-Za-z0-9.+-]*)?$`)
 
 type agentWorkspace struct {
 	root           string
@@ -61,12 +62,51 @@ func installAgentWorkspace(overwrite bool) error {
 	return nil
 }
 
-func docsBranch(version string) (string, error) {
+// docsBranches returns the docs branches that may hold the knowledge of a Core version,
+// most specific first: the patch branches from the Core patch down to 1, then the
+// major.minor branch (Core 0.16.2 gives 0.16.2, 0.16.1, 0.16).
+func docsBranches(version string) ([]string, error) {
 	match := coreVersionPattern.FindStringSubmatch(strings.TrimSpace(version))
 	if match == nil {
-		return "", fmt.Errorf("invalid or missing Core version %q; cannot select a docs branch", version)
+		return nil, fmt.Errorf("invalid or missing Core version %q; cannot select a docs branch", version)
 	}
-	return match[1] + "." + match[2], nil
+	minor := match[1] + "." + match[2]
+	branches := []string{}
+	if match[3] != "" {
+		patch, err := strconv.Atoi(match[3])
+		if err != nil {
+			return nil, fmt.Errorf("invalid Core version %q: %w", version, err)
+		}
+		for p := patch; p >= 1; p-- {
+			branches = append(branches, minor+"."+strconv.Itoa(p))
+		}
+	}
+	return append(branches, minor), nil
+}
+
+// docsBranch selects the first docs branch whose knowledge base exists, probing
+// <base>/<branch>/knowledge/llms.txt. The major.minor branch is the last candidate and
+// is used without a probe, so an unreachable docs host keeps the previous behavior.
+func docsBranch(client *http.Client, base, version string) (string, error) {
+	branches, err := docsBranches(version)
+	if err != nil {
+		return "", err
+	}
+	for _, branch := range branches[:len(branches)-1] {
+		if knowledgeExists(client, base+"/"+branch) {
+			return branch, nil
+		}
+	}
+	return branches[len(branches)-1], nil
+}
+
+func knowledgeExists(client *http.Client, docsURL string) bool {
+	resp, err := client.Head(docsURL + "/knowledge/llms.txt")
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
 }
 
 func fetchCoreConfiguration(client *http.Client, url string) ([]byte, error) {
@@ -103,7 +143,7 @@ func prepareAgentWorkspace(client *http.Client, endpoint, root string, overwrite
 	if err := json.Unmarshal(body, &config); err != nil {
 		return nil, fmt.Errorf("decode Core configuration: %w", err)
 	}
-	branch, err := docsBranch(config.Version)
+	branch, err := docsBranch(client, agentDocsBase, config.Version)
 	if err != nil {
 		return nil, err
 	}

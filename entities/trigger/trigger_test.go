@@ -18,13 +18,13 @@ import (
 
 const base = "/-/p1/triggers"
 
-func TestRunAndStopByName(t *testing.T) {
+func TestRunAndStop(t *testing.T) {
 	stub, env := corestub.Env(t)
 	stub.Seed(base, map[string]any{"name": "t", "kind": "scheduler"})
 	stub.Seed(base, map[string]any{"name": "t", "kind": "scheduler"})
 
 	var out bytes.Buffer
-	if err := trigger.Run(context.Background(), env, &out, "", run.Options{Project: "p1", Name: "t"}); err != nil {
+	if err := trigger.Run(context.Background(), env, &out, "id2", run.Options{Project: "p1"}); err != nil {
 		t.Fatal(err)
 	}
 	if p := stub.Last("POST").Path; p != base+"/id2/run" {

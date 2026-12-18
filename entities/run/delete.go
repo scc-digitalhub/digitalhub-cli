@@ -12,7 +12,7 @@ import (
 	del "dhcli/handlers/delete"
 )
 
-// Delete deletes a run, or every version with a name: `dhcli delete run`.
+// Delete deletes a run by id: `dhcli delete run`.
 func Delete(ctx context.Context, env *environment.Env, r io.Reader, w io.Writer, id string, o del.Options) error {
 	project, err := environment.Project(o.Project)
 	if err != nil {

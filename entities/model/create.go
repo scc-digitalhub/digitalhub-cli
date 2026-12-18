@@ -13,8 +13,8 @@ import (
 )
 
 // Create creates a model: `dhcli create model`. path, when set, is
-// the location of its files (spec.path).
-func Create(ctx context.Context, env *environment.Env, w io.Writer, o create.Options, path string) error {
+// the location of its files (spec.path); ready creates it READY, registering data already there.
+func Create(ctx context.Context, env *environment.Env, w io.Writer, o create.Options, path string, ready bool) error {
 	project, err := environment.Project(o.Project)
 	if err != nil {
 		return err
@@ -26,6 +26,9 @@ func Create(ctx context.Context, env *environment.Env, w io.Writer, o create.Opt
 	}
 	if path != "" {
 		dto.Spec = withKey(dto.Spec, "path", path)
+	}
+	if ready {
+		dto.Status = create.Ready(dto.Status)
 	}
 	return create.Run(ctx, w, New(env.Core(), project), Entity, dto, o)
 }
