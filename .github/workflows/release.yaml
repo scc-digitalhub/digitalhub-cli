@@ -63,6 +63,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       -
         name: Create versioned Brew formula
+        # A pre-release tag (with a hyphen, e.g. 0.17.0-beta1) would overwrite dhcli@X.Y.rb.
+        if: ${{ !contains(github.ref_name, '-') }}
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
@@ -157,6 +159,9 @@ jobs:
         uses: docker/metadata-action@v5.5.1
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # Only a release tag moves "latest": a pre-release (with a hyphen) does not.
+          flavor: |
+            latest=${{ !contains(github.ref_name, '-') }}
       - name: Build and push Docker image
         uses: docker/build-push-action@v5.1.0
         with:
