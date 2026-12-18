@@ -1,6 +1,6 @@
 ---
 name: dh-deploy-container-service
-description: Register custom Docker/OCI container Functions and run them as Kubernetes batch jobs (container+job), HTTP microservices/UIs (container+serve), persistent deployments (container+deploy), or Kaniko image builds (container+build) via dhcli.
+description: Register custom Docker/OCI container Functions and run them as Kubernetes batch jobs (container+job), HTTP microservices/UIs (container+serve), persistent deployments (container+deploy), or in-cluster image builds (container+build) via dhcli.
 ---
 
 # Skill: Deploying Custom Containers & HTTP Microservices
@@ -16,15 +16,15 @@ Use this procedural workflow whenever running a pre-built Docker/OCI image as a 
 
 ## 1. Pre-Flight Checklist
 - [ ] Target `<project>` exists (`dhcli get projects <project> -o json`).
-- [ ] Function name obeys RFC-1123 (`^[a-z0-9-]+$`).
-- [ ] Container image is publicly accessible or cluster has registry pull secrets.
+- [ ] Function name uses lowercase letters, digits and hyphens.
+- [ ] Container image is publicly accessible or in the platform's registry: the only image pull secret Core attaches is the platform's registry secret, and a spec cannot add one.
 
 ---
 
 ## 2. Step-by-Step Procedure
 
 ### Step 1: Create the `kind: container` Function (`function.yaml`)
-Define the container image, default entrypoint `command`/`args`, and image pull policy:
+Define the container image, the entrypoint `command` and the image pull policy (`args` belong to the run spec, not the function):
 ```yaml
 kind: container
 name: <function-name>
@@ -35,7 +35,6 @@ spec:
   image: "<registry>/<org>/<image>:<tag>"
   image_pull_policy: Always
   command: "<entrypoint-binary>"   # string, not a list
-  args: ["<default-arg-1>"]        # list of strings
 ```
 ```bash
 dhcli create functions -p <project> -f function.yaml
@@ -57,7 +56,7 @@ spec:
     mem: "4Gi"
 ```
 ```bash
-dhcli run container+job -p <project> -n <function-name> -f job-run.yaml
+dhcli run container+job -p <project> -n <function-name> -f job-run.yaml   # Core starts the run on create
 ```
 
 ### Step 2B: Deploy as a Long-Lived HTTP Service (`container+serve`)
@@ -97,10 +96,12 @@ dhcli run container+serve -p <project> -n <function-name> -f serve-run.yaml
    ```bash
    dhcli port-forward -p <project> -f <function-name> -l 8000
    ```
-4. Read the application logs: `dhcli log` shows one container at a time and defaults to the init container. Use the container name printed on stderr:
+4. Read the application logs: `dhcli log` shows one container at a time and without `-c` prints the first log (often the init container). Use a container name printed on stderr:
    ```bash
-   dhcli log <run-id> -p <project> -c c-containerserve-<run-id>
+   dhcli log <run-id> -p <project>                       # lists the containers on stderr
+   dhcli log <run-id> -p <project> -c <container-name>
    ```
+5. A service or deployment stays `RUNNING` until stopped (`dhcli stop <run-id> -p <project>`). To change the image or spec, create a new function version and a new run.
 
 ### Step 4: Open Web UIs in the Browser
 Service URLs are internal to the platform. To use a web UI (Gradio, Streamlit, dashboards) from your browser, let the CLI open an authenticated session through the platform proxy:

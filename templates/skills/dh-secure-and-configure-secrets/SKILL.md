@@ -1,6 +1,6 @@
 ---
 name: dh-secure-and-configure-secrets
-description: Manage Kubernetes-backed project secrets in DigitalHub, create secrets using the Python SDK fallback, and securely inject credentials into Function and Workflow runs via spec.secrets.
+description: Manage Kubernetes-backed project secrets in DigitalHub, create them and store their values with dhcli create secret, and securely inject credentials into Function and Workflow runs via spec.secrets.
 ---
 
 # Skill: Managing Secrets & Secure Credential Injection
@@ -13,13 +13,13 @@ Use this procedural workflow whenever workloads require sensitive credentials th
 - **Secret Entity Specification**: [secret.md](<%DOCS%>/knowledge/entities/secret.md)
 - **Kubernetes Resources & Secrets**: [kubernetes-resources.md](<%DOCS%>/knowledge/management/kubernetes-resources.md)
 - **Platform Governance & Secret Rules**: [governance-and-security.md](<%DOCS%>/knowledge/management/governance-and-security.md)
-- **Python SDK Fallback Guide**: [sdk-fallback.md](<%DOCS%>/knowledge/sdk/sdk-fallback.md)
+- **CLI Secrets Commands**: [crud-and-yaml-anatomy.md](<%DOCS%>/knowledge/cli/crud-and-yaml-anatomy.md)
 
 ---
 
 ## 1. Pre-Flight Security Gate
 - [ ] **Zero-Plaintext Rule**: **NEVER** write passwords, tokens, or private keys inside YAML manifests (`spec.envs`), scripts (`handler.py`), or git commits.
-- [ ] Secret names are injected as environment variable names: use `UPPER_SNAKE_CASE` by convention (e.g. `HF_TOKEN`, `EXT_DB_PASSWORD`). Do not reuse names of platform-injected variables (`DB_*`, `AWS_*`, `DHCORE_*`), which would shadow them. Core only enforces the `secret://([\w-]+)` path pattern.
+- [ ] Secret names are injected as environment variable names: use `UPPER_SNAKE_CASE` by convention (e.g. `HF_TOKEN`, `EXT_DB_PASSWORD`). `dhcli create secret` sets `spec.path` to `secret://<name>`, which must match `secret://([\w-]+)`: letters, digits, `_` and `-` only. Do not reuse names of platform-injected variables (`DB_*`, `AWS_*`, `DHCORE_*`): on a clash the platform value wins and the secret is not seen.
 - [ ] Target project exists (`dhcli get projects <project> -o json`).
 
 ---
@@ -27,19 +27,23 @@ Use this procedural workflow whenever workloads require sensitive credentials th
 ## 2. Step-by-Step Procedure
 
 ### Step 1: Create or Update a Project Secret
-Because `secret` is not in `dhcli`'s positional CRUD, create it via the verified Python SDK fallback:
+`dhcli create secret` creates the secret object (`spec.path: secret://<name>`, `spec.provider: kubernetes`) and stores its value with the provider. Read the value from a file or from standard input, never from a literal on the command line (`--value` stays in the shell history):
 
 ```bash
-python3 -c '
-import digitalhub as dh
-p = dh.get_project("<project>")
-p.new_secret(name="<SECRET_NAME>", secret_value="<SECRET_VALUE>")
-print("Secret <SECRET_NAME> created successfully in project <project>")
-'
+dhcli create secret <SECRET_NAME> -p <project> --from-file ./secret.txt
+# or, from a variable the user has set:
+printf '%s' "$SECRET_VALUE" | dhcli create secret <SECRET_NAME> -p <project> --value-stdin
 ```
 
+To change the value later, or to check that the secret exists without printing its value:
+```bash
+printf '%s' "$SECRET_VALUE" | dhcli update secret <SECRET_NAME> -p <project> --value-stdin
+dhcli list secrets -p <project>
+```
+Do not print values (`dhcli get secret ... --show-value`) in a conversation unless the user asks.
+
 ### Step 2: Mount the Secret into a Run Manifest (`spec.secrets`)
-In your `run.yaml` (or Function default spec), declare the secret name in the `spec.secrets` array:
+In your `run.yaml`, declare the secret name in the `spec.secrets` array:
 
 ```yaml
 spec:
@@ -53,7 +57,7 @@ spec:
 ```
 
 ### Step 3: Consume the Secret Inside In-Container Code
-DigitalHub injects each declared secret as a native environment variable matching its name:
+DigitalHub injects each declared secret as an environment variable named after the key of its `spec.path` (the secret name, when created with `dhcli create secret`):
 
 ```python
 import os

@@ -10,14 +10,14 @@ Use this procedural workflow whenever uploading local files/directories to the p
 ## Reference Knowledge (Pinned to Platform Version)
 - **Dataitem Entity (`dataitem`, `table`, `croissant`)**: [dataitem.md](<%DOCS%>/knowledge/entities/dataitem.md)
 - **Artifact Entity (`artifact`)**: [artifact.md](<%DOCS%>/knowledge/entities/artifact.md)
-- **Model Entity (`model`, `sklearn`, `mlflow`, `huggingface`)**: [model.md](<%DOCS%>/knowledge/entities/model.md)
+- **Model Entity (`model`, `sklearn`, `mlflow`, `huggingface`, `onnx`, `tflite`, ...)**: [model.md](<%DOCS%>/knowledge/entities/model.md)
 - **CLI Storage & Services Reference**: [storage-and-services.md](<%DOCS%>/knowledge/cli/storage-and-services.md)
 
 ---
 
 ## 1. Pre-Flight Checklist
 - [ ] Target `<project>` exists (`dhcli get projects <project> -o json`).
-- [ ] Entity names obey RFC-1123 (`^[a-z0-9-]+$`, e.g. `raw-traffic-data`, not `raw_traffic.csv`).
+- [ ] Entity names use lowercase letters, digits and hyphens, which are safe everywhere (e.g. `raw-traffic-data`, not `raw_traffic.csv`).
 
 ---
 
@@ -55,7 +55,7 @@ When you need a specific sub-kind such as `kind: table` (for Dataitems) or `kind
 dhcli upload dataitem -p <project> -n <dataset-name> -k table -f ./data.parquet
 ```
 When the entity needs more than a kind (a description, a spec), define it first and upload into it:
-1. Create the typed metadata manifest first via `dhcli create`:
+1. Create the typed metadata manifest first via `dhcli create`. Leave `spec.path` out: Core assigns the entity's own folder (`<store>/<project>/dataitem/<name>/<id>/`) when the upload starts:
    ```yaml
    # table.yaml
    kind: table
@@ -63,8 +63,6 @@ When the entity needs more than a kind (a description, a spec), define it first 
    project: <project>
    metadata:
      description: "Tabular dataset stored in S3"
-   spec:
-     path: "s3://datalake/<project>/dataitem/<dataset-name>/data.parquet"
    ```
    ```bash
    dhcli create dataitems -p <project> -f table.yaml
@@ -89,7 +87,7 @@ If the dataset or file already exists in remote storage or on the web, register 
     path: "https://raw.githubusercontent.com/.../data.csv"
   ```
   ```bash
-  dhcli create dataitems -p <project> -f external-table.yaml
+  dhcli create dataitems -p <project> -f external-table.yaml --ready
   ```
 - For a remote public artifact (e.g. PDF, audio, zip archive):
   ```yaml
@@ -100,11 +98,12 @@ If the dataset or file already exists in remote storage or on the web, register 
     path: "https://example.com/document.pdf"
   ```
   ```bash
-  dhcli create artifacts -p <project> -f external-artifact.yaml
+  dhcli create artifacts -p <project> -f external-artifact.yaml --ready
   ```
-Inside a Python handler, `artifact.download()` and `table.as_df()` or `table.download()` resolve both S3 and `https://` URLs automatically.
+`--ready` creates the entity `READY`; without it the entity stays `CREATED`. Registered data stays where it is and is never owned by the entity: deleting the entity leaves it in place. Inside a Python handler, read it with the SDK (`table.as_df()` for `table` dataitems, `download()` for any kind).
 
 ### Scenario D: Download an Entity from S3 to Local Disk (`dhcli download`)
+`dhcli download` reads the entity's `spec.path`, which must be an `s3://`, `http://` or `https://` path (a `sql://` table cannot be downloaded this way).
 ```bash
 # Download the latest version by name (-n)
 dhcli download dataitem -p <project> -n <dataitem-name> -d ./local_dir

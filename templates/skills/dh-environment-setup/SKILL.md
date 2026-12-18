@@ -1,6 +1,6 @@
 ---
 name: dh-environment-setup
-description: Configure and verify the DigitalHub CLI (dhcli) environment in ~/.dhcore.ini, register Core endpoints, authenticate via OAuth2 PKCE or PAT, bootstrap a Python SDK venv with dhcli init --venv, and create or inspect DigitalHub projects.
+description: Configure and verify the DigitalHub CLI (dhcli) environment in .dhcore.ini, register Core endpoints, authenticate via OAuth2 PKCE, PAT or username and password, bootstrap a Python SDK venv with dhcli init --venv, and create or inspect DigitalHub projects.
 ---
 
 # Skill: DigitalHub Environment Setup & Project Initialization
@@ -18,7 +18,7 @@ Use this procedural workflow whenever starting work in a workspace, registering 
 
 ## 1. Pre-Flight Checklist
 
-- [ ] Project names **must** obey RFC-1123 (`^[a-z0-9-]+$`, lowercase alphanumeric and hyphens, max 63 chars, e.g., `fraud-detection`).
+- [ ] Project names **must** match `^[a-z0-9-]+$` (lowercase letters, digits and hyphens, 2 to 38 chars, e.g., `fraud-detection`).
 - [ ] `dhcli` is installed and on `PATH` (`dhcli --version`).
 
 ---
@@ -33,13 +33,15 @@ Check that the `dhcli` binary is installed:
 dhcli --version
 ```
 
-### Step 2: Inspect & Select the Active Environment (`~/.dhcore.ini`)
+### Step 2: Inspect & Select the Active Environment (`.dhcore.ini`)
 
-1. List all registered environments in `~/.dhcore.ini`:
+`dhcli` reads `.dhcore.ini` from `DH_CONFIG`, else from the current directory, else from the home directory.
+
+1. List all registered environments:
    ```bash
    dhcli list-env
    ```
-2. Inspect the non-secret configuration (`dhcore_endpoint`, `dhcore_version`, `s3_bucket`) of the active environment:
+2. Inspect the non-secret configuration (`dhcore_endpoint`, `dhcore_version`, endpoints and buckets) of the active environment:
    ```bash
    dhcli config -o json
    ```
@@ -69,16 +71,17 @@ dhcli list projects
 - If a fresh login is required:
   - **Headless / Agent / CI environments (Personal Access Token)**:
     ```bash
-    dhcli login --pat "<personal-access-token>"
-    # Or export DHCORE_PERSONAL_ACCESS_TOKEN="<pat>" and run: dhcli login
+    export DHCORE_PERSONAL_ACCESS_TOKEN="<pat>"   # or DHCORE_PAT
+    dhcli login
     ```
+    `dhcli login --pat "<pat>"` also works, but leaves the token in the shell history.
   - **Headless / Agent / CI environments (username and password of a basic user)**:
     ```bash
     printf '%s' "$DHCORE_PASSWORD" | dhcli login -u "<username>" --password-stdin
     # Or export DHCORE_USER and DHCORE_PASSWORD and run: dhcli login
     ```
     Never pass the password as a command-line argument.
-  - **Interactive desktop environments (OAuth2 PKCE browser flow)**:
+  - **Interactive desktop environments (OAuth2 PKCE browser flow)**: needs a person at the terminal (it waits for Enter and for the browser).
     ```bash
     dhcli login
     ```
@@ -123,8 +126,8 @@ or `.env` already exists, pass `dhcli init --env-file --overwrite` to merge and 
    ```bash
    dhcli init --agent
    ```
-   This fetches the active Core's version and installs the latest templates from the CLI repository (falling back to embedded templates if offline) with knowledge references pinned to the matching `major.minor` docs branch (without creating a Python virtual environment). Identical agent files are left unchanged; differing files are reported as errors unless `--overwrite` is passed.
-3. _(Optional)_ If you need a local Python virtual environment with `digitalhub[full]` matching the connected Core server's minor version (for example, to run SDK gap fallbacks or author interactive notebooks):
+   This fetches the active Core's version and installs the latest templates from the CLI repository (falling back to embedded templates if offline) with knowledge references pinned to the most specific docs branch with a published knowledge base: the Core patch branch or a lower patch, else the `major.minor` branch (without creating a Python virtual environment). Identical agent files are left unchanged; differing files are reported as errors unless `--overwrite` is passed.
+3. _(Optional)_ If the user works with the Python SDK in notebooks or scripts, create a local virtual environment with `digitalhub[full]` and the runtime packages (`digitalhub-runtime-python`, `-container`, `-modelserve`) in the `major.minor` series of the connected Core:
    ```bash
-   echo y | dhcli init --venv ./.venv
+   dhcli init --venv ./.venv               # add --overwrite to update an existing venv without the prompt
    ```

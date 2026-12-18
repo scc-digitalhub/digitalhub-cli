@@ -5,7 +5,7 @@ description: Author SQL data transformations using dbt, package them into kind d
 
 # Skill: Data Transformation with dbt (`kind: dbt`)
 
-Use this procedural workflow whenever running SQL data engineering transformations, aggregations, and cleaning pipelines over tabular Dataitems stored in PostgreSQL or Dremio using dbt.
+Use this procedural workflow whenever running SQL data engineering transformations, aggregations, and cleaning pipelines over tabular Dataitems using dbt. A `dbt+transform` run is a Kubernetes Job running Core's dbt wrapper image; how the wrapper resolves inputs in the SQL and writes outputs is the wrapper's behavior, not Core's.
 
 ## Reference Knowledge (Pinned to Platform Version)
 - **DBT Runtime Specification**: [dbt.md](<%DOCS%>/knowledge/runtimes/dbt.md)
@@ -17,7 +17,7 @@ Use this procedural workflow whenever running SQL data engineering transformatio
 ## 1. Pre-Flight Checklist
 - [ ] Target `<project>` exists (`dhcli get projects <project> -o json`).
 - [ ] Source table Dataitem exists and is in `READY` state (`dhcli get dataitems -p <project> -n <table-name> -o json`).
-- [ ] Function name obeys RFC-1123 (`^[a-z0-9-]+$`).
+- [ ] Function name uses lowercase letters, digits and hyphens.
 
 ---
 
@@ -39,7 +39,7 @@ WHERE amount > 0
 
 Encode the `.sql` file:
 ```bash
-base64 -i model.sql | tr -d '\n'
+base64 < model.sql | tr -d '\n'
 ```
 
 ### Step 2: Create the `kind: dbt` Function Manifest
@@ -52,25 +52,25 @@ metadata:
 spec:
   source:
     lang: sql
-    handler: model
     base64: "<BASE64_ENCODED_SQL>"
 ```
+There is no image in the spec: the wrapper image is Core's configuration. To change the SQL, create a new version (same name).
 Register the function:
 ```bash
 dhcli create functions -p <project> -f dbt-function.yaml
 ```
 
 ### Step 3: Execute the Transformation (`dbt+transform`)
-Create `transform-run.yaml` mapping inputs and outputs:
+Create `transform-run.yaml` mapping inputs (store keys of existing dataitems, not names) and, optionally, `outputs`:
 ```yaml
 spec:
   inputs:
-    raw_transactions: "store://<project>/dataitem/table/raw_transactions:latest"
+    raw_transactions: "store://<project>/dataitem/table/raw_transactions:<uuid>"   # or no :<uuid> for the latest
   resources:
     cpu: "1"
     mem: "2Gi"
 ```
-Execute the transformation job:
+Execute the transformation job (Core starts the run on create):
 ```bash
 dhcli run dbt+transform -p <project> -n transform-transactions -f transform-run.yaml
 ```
@@ -80,12 +80,13 @@ dhcli run dbt+transform -p <project> -n transform-transactions -f transform-run.
    ```bash
    dhcli get runs <run-id> -p <project> -o json | jq '{state:.status.state,outputs:.status.outputs}'
    ```
-2. Verify container logs. `dhcli log` prints one container at a time: without `-c` it picks the first one (usually the init container) and lists all containers on stderr.
+2. Verify container logs. `dhcli log` prints one container at a time: without `-c` it picks the first one (often the init container) and lists all containers on stderr. The wrapper's own errors are in the main container.
    ```bash
    dhcli log <run-id> -p <project>                            # lists containers on stderr
-   dhcli log <run-id> -p <project> -c <main-container-name>   # e.g. c-<runtime>-<run-id>
+   dhcli log <run-id> -p <project> -c <main-container-name>   # a name from that list
    ```
-3. Inspect the newly transformed output table:
+3. Inspect what the run produced:
    ```bash
+   dhcli get runs <run-id> -p <project> --relationships
    dhcli list dataitems -p <project> -o json
    ```
