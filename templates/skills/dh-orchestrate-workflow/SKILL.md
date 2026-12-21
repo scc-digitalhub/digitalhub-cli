@@ -5,7 +5,7 @@ description: Chains DigitalHub functions into pipelines - writes a Hera (Argo) D
 
 # Skill: Pipelines & Triggers
 
-> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md` section 0). Take fields (the Hera DSL, trigger fields, schedule formats) from `describe` and the documentation, not from memory.
+> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md`, "Tools"). Take fields (the Hera DSL, trigger fields, schedule formats) from `describe` and the documentation, not from memory.
 
 ## Procedure A: Build and Run a Pipeline
 
@@ -27,7 +27,7 @@ Copy this checklist and tick it off:
    - MCP: `create` a run of kind `hera+build:run` with `spec.task: hera+build`, `spec.workflow: hera://<project>/<name>:<workflow-id>`.
    - dhcli: `dhcli run workflow -p <project> -n <name> -t hera+build`.
 
-   Wait for `COMPLETED` (if it stays `CREATED`, perform the actions `describe` lists: `BUILD`, then `RUN`). Core then writes the compiled workflow into the version's `spec.build`. In `ERROR`, the pipeline code failed: its error is in the build's log; fix it in a new version and build again.
+   Wait for `COMPLETED`: Core then writes the compiled workflow into the version's `spec.build`. In `ERROR`, the pipeline code failed: its error is in the build's log; fix it in a new version and build again.
 5. **Run it**, as often as needed, with the pipeline's parameters:
    - MCP: `create` a run of kind `hera+pipeline:run` with `spec.task: hera+pipeline`, the same `spec.workflow`, and `spec.parameters`.
    - dhcli: `dhcli run workflow -p <project> -n <name> -t hera+pipeline -f run.yaml`.

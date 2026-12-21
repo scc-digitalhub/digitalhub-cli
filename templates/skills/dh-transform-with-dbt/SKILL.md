@@ -5,7 +5,7 @@ description: Runs SQL transformations over DigitalHub table dataitems with dbt -
 
 # Skill: SQL Transformations with dbt
 
-> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md` section 0). Take fields from `describe` (or `dhcli schema function dbt`) and the documentation, not from memory.
+> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md`, "Tools"). Take fields from `describe` (or `dhcli schema function dbt`) and the documentation, not from memory.
 
 ## Procedure
 
@@ -23,7 +23,7 @@ Copy this checklist and tick it off:
 3. **Create the run**, with `spec.inputs` mapping names to the keys of step 1:
    - MCP: `create` a run of kind `dbt+transform:run` with `spec.task: dbt+transform`, `spec.function: dbt://<project>/<name>:<function-id>`, `spec.inputs`, `spec.resources`.
    - dhcli: `dhcli run dbt+transform -p <project> -n <name> -f run.yaml` (it sets `spec.task` and `spec.function` itself).
-4. **Check it.** Get the run until `COMPLETED` or `ERROR` (if it stays `CREATED`, perform the actions `describe` lists: `BUILD`, then `RUN`). Find what it produced with the `relationships` view (`dhcli get runs <run-id> -p <project> --relationships`) and `status.outputs`. In `ERROR`, the wrapper's own error is in the main container's log (`logs` view; `dhcli log <run-id> -p <project>`, then `-c <main-container>`): fix the SQL in a new function version (same name) and create a new run.
+4. **Check it.** Get the run until `COMPLETED` or `ERROR`. Find what it produced with the `relationships` view (`dhcli get runs <run-id> -p <project> --relationships`) and `status.outputs`. In `ERROR`, the wrapper's own error is in the main container's log (`logs` view; `dhcli log <run-id> -p <project>`, then `-c <main-container>`): fix the SQL in a new function version (same name) and create a new run.
 
 ## Documentation
 

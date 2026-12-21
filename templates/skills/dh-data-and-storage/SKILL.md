@@ -5,7 +5,7 @@ description: Brings data into DigitalHub and out again - uploads local files, da
 
 # Skill: Data In, Keys, Data Out
 
-> **Tools.** Uploads and downloads are `dhcli` only: Core's MCP server does not transfer files. For the other steps, use Core's MCP tools when the server is connected, else `dhcli` (`AGENTS.md` section 0). Take kinds and fields from `describe` (or `dhcli schema`) and the documentation, not from memory.
+> **Tools.** Uploads and downloads are `dhcli` only: Core's MCP server does not transfer files. For the other steps, use Core's MCP tools when the server is connected, else `dhcli` (`AGENTS.md`, "Tools"). Take kinds and fields from `describe` (or `dhcli schema`) and the documentation, not from memory.
 
 ## Procedure: Get Data onto the Platform, Ready for Runs
 

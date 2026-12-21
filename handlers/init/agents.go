@@ -27,6 +27,8 @@ import (
 
 const agentDocsBase = "https://raw.githubusercontent.com/scc-digitalhub/docs"
 
+var docsVersionPattern = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._-]*$`)
+
 var coreVersionPattern = regexp.MustCompile(`^v?([0-9]+)\.([0-9]+)(?:\.([0-9]+)[A-Za-z0-9.+-]*)?$`)
 
 type agentWorkspace struct {
@@ -114,6 +116,18 @@ func docsBranches(version string) ([]string, error) {
 	return append(branches, minor), nil
 }
 
+// selectDocsBranch returns the docs version of the agent files: the one Core publishes as
+// docs_version, which its MCP server serves, else the most specific branch found for the Core version.
+func selectDocsBranch(client *http.Client, coreVersion, docsVersion string) (string, error) {
+	if docsVersion == "" {
+		return docsBranch(client, agentDocsBase, coreVersion)
+	}
+	if !docsVersionPattern.MatchString(docsVersion) {
+		return "", fmt.Errorf("unexpected docs version %q in the Core configuration", docsVersion)
+	}
+	return docsVersion, nil
+}
+
 // docsBranch selects the first docs branch whose knowledge base exists, probing
 // <base>/<branch>/knowledge/llms.txt. The major.minor branch is the last candidate and
 // is used without a probe, so an unreachable docs host keeps the previous behavior.
@@ -168,12 +182,13 @@ func prepareAgentWorkspace(client *http.Client, endpoint, root string, overwrite
 		return nil, err
 	}
 	var config struct {
-		Version string `json:"dhcore_version"`
+		Version     string `json:"dhcore_version"`
+		DocsVersion string `json:"docs_version"`
 	}
 	if err := json.Unmarshal(body, &config); err != nil {
 		return nil, fmt.Errorf("decode Core configuration: %w", err)
 	}
-	branch, err := docsBranch(client, agentDocsBase, config.Version)
+	branch, err := selectDocsBranch(client, config.Version, config.DocsVersion)
 	if err != nil {
 		return nil, err
 	}

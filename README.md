@@ -171,13 +171,15 @@ After registering and selecting a Core environment, run from your project direct
 dhcli init --agent
 ```
 
-`--agent` fetches the active Core's `dhcore_version` from `/.well-known/configuration`,
+`--agent` fetches the active Core's `dhcore_version` and `docs_version` from `/.well-known/configuration`,
 downloads the latest agent templates from `scc-digitalhub/digitalhub-cli` (`main` branch),
 and renders them into the current working directory (without creating a Python virtual
 environment or installing Python SDK packages). If the remote archive is unavailable,
 incomplete, or invalid, it falls back to the templates embedded in the CLI binary.
 It also prints the template source and, when available, revision to stdout.
-Core `0.16.2` selects the `0.16` knowledge branch.
+The docs version is the one the Core publishes as `docs_version`: the docs its MCP server serves.
+Without it, `init` probes the docs branches from the Core version down: Core `0.16.2` selects
+`0.16.2` if that branch has a knowledge base, else `0.16.1`, else `0.16`.
 
 ```text
 digitalhub-cli/templates/           User's working repository/

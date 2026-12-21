@@ -93,3 +93,13 @@ func TestDocsBranchProbesPatchBranches(t *testing.T) {
 		}
 	}
 }
+
+// The docs version Core publishes wins over probing, and must be a plain path segment.
+func TestSelectDocsBranchPrefersCore(t *testing.T) {
+	if got, err := selectDocsBranch(nil, "0.16.2", "0.16.1"); err != nil || got != "0.16.1" {
+		t.Errorf("selectDocsBranch with docs_version = %q, %v", got, err)
+	}
+	if _, err := selectDocsBranch(nil, "0.16.2", "../main"); err == nil {
+		t.Error("docs_version ../main accepted")
+	}
+}

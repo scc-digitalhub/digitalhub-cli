@@ -5,7 +5,7 @@ description: Runs Docker/OCI images on DigitalHub - as batch jobs (container+job
 
 # Skill: Containers, Jobs & Web Services
 
-> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md` section 0); reaching services (`services`, `port-forward`, `proxy`) is `dhcli` only. Take fields from `describe` (or `dhcli schema function container`) and the documentation, not from memory.
+> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md`, "Tools"); reaching services (`services`, `port-forward`, `proxy`) is `dhcli` only. Take fields from `describe` (or `dhcli schema function container`) and the documentation, not from memory.
 
 ## Procedure A: Run an Image as a Job
 
@@ -14,7 +14,7 @@ description: Runs Docker/OCI images on DigitalHub - as batch jobs (container+job
 3. **Create the run**:
    - MCP: `create` a run of kind `container+job:run` with `spec.task: container+job`, `spec.function: container://<project>/<name>:<function-id>`, and `args`, `envs`, `secrets`, `resources`.
    - dhcli: `dhcli run container+job -p <project> -n <name> -f run.yaml` (it sets `spec.task` and `spec.function` itself).
-4. **Check it**: get the run until `COMPLETED` or `ERROR` (if it stays `CREATED`, perform the actions `describe` lists: `BUILD`, then `RUN`), then read the main container's log (`logs` view; `dhcli log <run-id> -p <project>`, then `-c <container>`).
+4. **Check it**: get the run until `COMPLETED` or `ERROR`, then read the main container's log (`logs` view; `dhcli log <run-id> -p <project>`, then `-c <container>`).
 
 ## Procedure B: Publish a Web Service and Prove It Answers
 

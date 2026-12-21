@@ -5,7 +5,7 @@ description: Connects a workspace to a DigitalHub Core and keeps it connected - 
 
 # Skill: Workspace Setup & Staying Connected
 
-> **Tools.** Environments, login and `dhcli init` are `dhcli` only: Core's MCP server needs them to connect. For the project steps, use Core's MCP tools when the server is connected, else `dhcli` (`AGENTS.md` section 0).
+> **Tools.** Environments, login and `dhcli init` are `dhcli` only: Core's MCP server needs them to connect. For the project steps, use Core's MCP tools when the server is connected, else `dhcli` (`AGENTS.md`, "Tools").
 
 ## Procedure A: First Time in a Workspace
 

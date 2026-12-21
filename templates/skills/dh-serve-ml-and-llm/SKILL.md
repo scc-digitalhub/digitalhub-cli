@@ -5,7 +5,7 @@ description: Serves models on DigitalHub and proves the endpoint answers - LLM, 
 
 # Skill: Serving Models, from Model Entity to a Verified Endpoint
 
-> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md` section 0); reaching services (`services`, `port-forward`) is `dhcli` only. Take fields (vLLM arguments, sizing, profiles) from `describe` and the documentation, not from memory.
+> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md`, "Tools"); reaching services (`services`, `port-forward`) is `dhcli` only. Take fields (vLLM arguments, sizing, profiles) from `describe` and the documentation, not from memory.
 
 Pick the function kind first. `huggingfaceserve` (deprecated, scheduled for removal) and `kubeai-*` (deprecated) are only for existing deployments.
 
@@ -40,7 +40,7 @@ Copy this checklist and tick it off:
    - MCP: `create` a run of kind `vllmserve-text+serve:run` with `spec.task: vllmserve-text+serve`, `spec.function: vllmserve-text://<project>/<name>:<function-id>` (same for `-pooling`, `-speech`).
    - dhcli: `dhcli run vllmserve-text+serve -p <project> -n <name> -f run.yaml`.
 
-   If it stays `CREATED`, perform the actions `describe` lists for it (`BUILD`, then `RUN`).
+   Core builds and starts the run on create: never perform `BUILD` or `RUN` yourself.
 6. **Wait for `RUNNING`.** `RUNNING` means the container started, not that the model is loaded.
 7. **Wait for the model.** Port-forward and poll `/v1/models` until it lists `model_name`: downloading and loading take minutes. If it does not appear within about 15 minutes, or the run leaves `RUNNING`, read the main container's log (`logs` view; `dhcli log <run-id> -p <project>`, then `-c <container>`): out-of-memory or an unsupported model means back to step 1 with a new function version or run.
    ```bash

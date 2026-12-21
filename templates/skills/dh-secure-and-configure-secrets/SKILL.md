@@ -5,7 +5,7 @@ description: Gets credentials into DigitalHub runs without exposing them - store
 
 # Skill: Secrets Without Exposure
 
-> **Tools.** Secret values go through `dhcli` only: Core's MCP server handles secret metadata, never values. For the other steps, use Core's MCP tools when the server is connected, else `dhcli` (`AGENTS.md` section 0).
+> **Tools.** Secret values go through `dhcli` only: Core's MCP server handles secret metadata, never values. For the other steps, use Core's MCP tools when the server is connected, else `dhcli` (`AGENTS.md`, "Tools").
 
 ## Procedure
 

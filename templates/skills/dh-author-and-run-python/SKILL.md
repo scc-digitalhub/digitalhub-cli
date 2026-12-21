@@ -5,7 +5,7 @@ description: Ships Python code to DigitalHub and runs it - a python function run
 
 # Skill: Python Functions, from Code to a Checked Run
 
-> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md` section 0). Take fields from `describe` (or `dhcli schema function python`) and the documentation, not from memory.
+> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md`, "Tools"). Take fields from `describe` (or `dhcli schema function python`) and the documentation, not from memory.
 
 ## Procedure A: Run Code
 
@@ -36,7 +36,7 @@ Copy this checklist and tick it off:
      resources: {cpu: "1", mem: "2Gi"}
    ```
 
-5. **Check it.** Core builds and starts the run on create; if it stays `CREATED`, perform the actions `describe` lists for it (`BUILD`, then `RUN`). Get the run until it leaves the transient states (`READY`, `PENDING`): a job ends `COMPLETED` or `ERROR`, a service stays `RUNNING` (port 8080) until stopped.
+5. **Check it.** Core builds and starts the run on create: never perform `BUILD` or `RUN` yourself. Get the run until it leaves the transient states (`READY`, `PENDING`): a job ends `COMPLETED` or `ERROR`, a service stays `RUNNING` (port 8080) until stopped.
 
    ```bash
    for i in $(seq 60); do s=$(dhcli get runs <run-id> -p <project> -o json | jq -r .status.state); echo "$s"

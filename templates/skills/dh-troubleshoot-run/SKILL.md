@@ -5,7 +5,7 @@ description: Diagnoses DigitalHub runs that failed (ERROR), hang, or serve nothi
 
 # Skill: Troubleshooting Runs
 
-> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md` section 0); probing services is `dhcli` only. Search the documentation for the exact error message: `docs_search`, or without the MCP server grep it in `.agents/knowledge/` (`management/troubleshooting.md` lists messages with their causes).
+> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md`, "Tools"); probing services is `dhcli` only. Search the documentation for the exact error message: `docs_search`, or without the MCP server grep it in `.agents/knowledge/` (`management/troubleshooting.md` lists messages with their causes).
 
 A run in `ERROR` was moved there by Core and can only be deleted; a `STOPPED` run is not resumed. Never try to restart either: find the cause, fix it, create a **new** run. Never follow logs (`dhcli log -f`, `dhcli metrics -f`) in a tool call: it blocks.
 

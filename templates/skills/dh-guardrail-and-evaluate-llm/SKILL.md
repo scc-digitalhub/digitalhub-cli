@@ -5,7 +5,7 @@ description: Puts safety guardrails in front of a model served on DigitalHub (gu
 
 # Skill: Guardrails & OpenInference Services
 
-> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md` section 0); reaching services is `dhcli` only. Take fields (processing modes, the handler's event and return formats, tensors) from `describe` and the documentation, not from memory.
+> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md`, "Tools"); reaching services is `dhcli` only. Take fields (processing modes, the handler's event and return formats, tensors) from `describe` and the documentation, not from memory.
 
 ## Procedure A: Guard a Served Model
 
