@@ -7,6 +7,8 @@ description: Author SQL data transformations using dbt, package them into kind d
 
 Use this procedural workflow whenever running SQL data engineering transformations, aggregations, and cleaning pipelines over tabular Dataitems using dbt. A `dbt+transform` run is a Kubernetes Job running Core's dbt wrapper image; how the wrapper resolves inputs in the SQL and writes outputs is the wrapper's behavior, not Core's.
 
+> **Core MCP server first.** If Core's MCP server is connected (section 0 of `AGENTS.md`), first search its documentation with `docs_search` and read it with `docs_get`: it is up to date with the connected Core, while this skill is a local copy and may be older, so where they differ follow the documentation (and `describe` over both), and use it instead of the knowledge links below. Then do the platform operations of this workflow with its tools (`describe`, `list`, `get`, `create`, `update`, `delete`, `perform`) instead of the `dhcli` commands shown here. Keep `dhcli` for environment setup and login, file uploads and downloads, secret values, and service access (`services`, `port-forward`, `proxy`).
+
 ## Reference Knowledge (Pinned to Platform Version)
 - **DBT Runtime Specification**: [dbt.md](<%DOCS%>/knowledge/runtimes/dbt.md)
 - **Dataitem Entity (`kind: table`)**: [dataitem.md](<%DOCS%>/knowledge/entities/dataitem.md)

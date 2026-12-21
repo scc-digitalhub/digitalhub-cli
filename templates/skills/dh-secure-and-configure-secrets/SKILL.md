@@ -7,6 +7,8 @@ description: Manage Kubernetes-backed project secrets in DigitalHub, create them
 
 Use this procedural workflow whenever workloads require sensitive credentials that the platform does not already provide (HuggingFace API tokens for gated models like Llama-3, credentials for external databases, object stores or APIs).
 
+> **Core MCP server first.** If Core's MCP server is connected (section 0 of `AGENTS.md`), first search its documentation with `docs_search` and read it with `docs_get`: it is up to date with the connected Core, while this skill is a local copy and may be older, so where they differ follow the documentation (and `describe` over both), and use it instead of the knowledge links below. Then do the platform operations of this workflow with its tools (`describe`, `list`, `get`, `create`, `update`, `delete`, `perform`) instead of the `dhcli` commands shown here. Keep `dhcli` for environment setup and login, file uploads and downloads, secret values, and service access (`services`, `port-forward`, `proxy`).
+
 > **Platform credentials are already injected.** Every run pod receives the platform configuration and short-lived credentials for the platform's own S3 store and database (`AWS_*`, `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, ...), the same values exposed by `dhcli config` / `dhcli credentials`. Read them from the environment; do not create secrets for them.
 
 ## Reference Knowledge (Pinned to Platform Version)

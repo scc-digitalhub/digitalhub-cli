@@ -4,14 +4,39 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
 
 - **Versioned Docs Root**: `<%DOCS%>`. `dhcli init --agent` fetches the connected Core's `dhcore_version` from `/.well-known/configuration` and selects the most specific docs branch that has a published knowledge base: the Core patch branch or a lower patch branch (Core `0.16.2` selects `0.16.2`, else `0.16.1`), else the `major.minor` branch (`0.16`). The router and skills come from the CLI repository, or from the copies built into the CLI when they cannot be fetched; platform knowledge is fetched on demand from this root's `knowledge/` folder. Never fall back to `main`, `latest`, or a different release if knowledge is unavailable.
 - **Following Links**: Resolve relative links in a fetched knowledge page against that page's full URL, not the user's filesystem. For example, `../runtimes/sklearnserve.md` in `<%DOCS%>/knowledge/entities/model.md` resolves to `<%DOCS%>/knowledge/runtimes/sklearnserve.md`. Knowledge pages are served as-is and do not contain substitution placeholders.
+- **Core MCP Server First**: When Core's MCP server is connected, its tools take precedence over `dhcli` and over the `dhcli` commands in the skills, and its documentation (`docs_search`, `docs_get`) over the knowledge links below and over the rules and examples written in this file and the skills: see section 0.
 - **Machine-Readable Catalog**: [`<%DOCS%>/knowledge/llms.txt`](<%DOCS%>/knowledge/llms.txt) and [`<%DOCS%>/knowledge/index.md`](<%DOCS%>/knowledge/index.md).
+
+---
+
+## 0. Core MCP Server First (Check Before Any Platform Operation)
+
+1. **Is it connected?** `dhcli init --mcp` adds Core's MCP server to `.mcp.json`, named after the Core (e.g. `dev`). Its tools are `describe`, `list`, `get`, `create`, `update`, `delete`, `perform`, `docs_search` and `docs_get`; in Claude Code they are named `mcp__<server>__<tool>`, and may have to be loaded through tool search first.
+2. **Its documentation comes before this file and the skills.** `docs_search` and `docs_get` serve the platform documentation of the connected Core version, kept up to date with it; this file and the skills are local copies written once, and may be older. Before any platform task, and before following a skill, search the documentation with `docs_search` and read the sections with `docs_get`; do not rely on the rules and examples written here or in a skill when the documentation covers them. Where they differ, follow the documentation, and `describe` over both: it gives the exact schemas, actions and states of this deployment. Use the knowledge links of this file only when the server is not connected.
+3. **When it is connected, use it for every operation on platform objects**, not `dhcli`, also where a skill shows a `dhcli` command:
+
+   | Instead of | Use the MCP tool |
+   | :--- | :--- |
+   | `dhcli schema`, kinds, actions and states | `describe` (entity, kind): call it before `create` and `perform` |
+   | `dhcli list`, `dhcli get` | `list`, `get` (by id, key or name) |
+   | `dhcli get --relationships/--metrics/--files-info/--extensions`, `dhcli log`, `dhcli metrics` | `get` with a `view` (`relationships`, `metrics`, `files`, `extensions`, `logs`, `resource-metrics`) |
+   | `dhcli create` (projects, functions, workflows, dataitems by path, triggers, ...) | `create`, with the object as JSON (the same fields as the YAML manifest) |
+   | `dhcli run` | `create` a run: `describe` gives its kind and `spec.task`; set `spec.function` (or `spec.workflow`) to `<kind>://<project>/<name>:<id>` |
+   | `dhcli update` | `update` (metadata, status, extensions) |
+   | `dhcli delete` | `delete` |
+   | `dhcli stop`, `dhcli resume`, other actions | `perform` |
+   | Fetching the knowledge links in this file and the skills | `docs_search`, then `docs_get` |
+
+   Follow the server's own instructions, its documentation and `describe` when they differ from this file or a skill. The skills give the outline of a task (what to build and in which order): check each step against the documentation, and carry it out with the tools.
+4. **Keep `dhcli` for what the server does not do**: environment and login (`register`, `login`, `use`, `init`), file transfers (`upload`, `download`), secrets (`dhcli create secret --from-file` or `--value-stdin`: the server never handles secret values), and service access (`services`, `port-forward`, `proxy`).
+5. **When it is not connected**, use `dhcli` as the skills show, and the knowledge links for the documentation. If it is configured but disconnected, or answers 401 or 403, see rule 6 of section 1.
 
 ---
 
 ## 1. Golden Architectural Rules (Read Before Taking Any Action)
 
-1. **CLI for Host-Side Execution (`dhcli` + Core's schemas)**:
-   - Host-side platform management, entity CRUD (`projects`, `functions`, `workflows`, `runs`, `dataitems`, `artifacts`, `models`, `secrets`, `triggers`), S3 file transfers (`upload`, `download`), run creation (`run`), log inspection (`log`), and service access (`services`, `port-forward`, `proxy`) are performed with `dhcli` and declarative YAML manifests.
+1. **Host-Side Execution (Core's MCP server, else `dhcli` + Core's schemas)**:
+   - With Core's MCP server connected, platform operations go through its tools (section 0); `dhcli` keeps environment setup, file transfers, secret values and service access. Without it, host-side platform management, entity CRUD (`projects`, `functions`, `workflows`, `runs`, `dataitems`, `artifacts`, `models`, `secrets`, `triggers`), S3 file transfers (`upload`, `download`), run creation (`run`), log inspection (`log`), and service access (`services`, `port-forward`, `proxy`) are performed with `dhcli` and declarative YAML manifests.
    - The Python SDK (`import digitalhub as dh`) is the library for Python code that works with Core: inside runs (handlers and pipelines) and, when the user works that way, in notebooks, where a person or an agent works with a project interactively. CLI, SDK, MCP and the console are clients of the same Core with different purposes: the CLI is a terminal client, MCP gives Core's tools to agents, the console is the web interface for people.
 2. **Separation Between CLI (`dhcli`) and Python SDK (`digitalhub`)**:
    - **Host Side (`dhcli`)**: Registers environments (`register`, `login`, `use`), creates projects and entities (`create`), stores secret values (`dhcli create secret <name> --from-file <file>` or `--value-stdin`), creates triggers (`dhcli create trigger -f trigger.yaml`), uploads/downloads S3 files (`upload`, `download`), creates function and workflow runs (`dhcli run <kind>+<action> -p <project> -n <fn-name> [-f run.yaml]`, `dhcli run workflow -p <project> -n <wf-name> -t hera+pipeline`), and reads logs (`dhcli log`).
@@ -24,8 +49,8 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
    - **`dhcli upload` creates the entity when given a name**: `dhcli upload <artifact|dataitem|model> -p <project> -n <name> -f <path>` creates it with the entity's base kind (`artifact`, `dataitem`, `model`); pass `-k` for another kind (e.g. `-k table`). Adding files to a `READY` entity requires its id and `--add`.
    - **Never pass `-f` (`--follow`) to `dhcli log` or `dhcli metrics`** in an automated agent tool call—it blocks indefinitely.
    - **`dhcli log` shows one container at a time**: Without `-c`, it prints the first log (often the init container, `init-container-<run-id>`) and lists all containers on stderr. Pass `-c <container-name>`, a name from that list, to read the main container.
-4. **Critical YAML Schema Rules (check with `dhcli schema`)**:
-   - **Read the schema before writing a manifest**: Core serves the schema of every kind it knows. `dhcli schema <entity>` lists the kinds (`dhcli schema function`); `dhcli schema run --of function:<kind>` lists the run kinds of a function kind; `dhcli schema <entity> <kind>` prints the fields, their types, required ones, defaults and allowed values (`dhcli schema function python`). The header's `Prefix` says where the fields go in the object (`spec`, `metadata` or `status`); `-o json` prints the JSON Schema itself.
+4. **Critical YAML Schema Rules (check with `describe`, or `dhcli schema`)**:
+   - **Read the schema before writing a manifest**: Core serves the schema of every kind it knows; with the MCP server connected, `describe(entity, kind)` gives it, with the actions and states. `dhcli schema <entity>` lists the kinds (`dhcli schema function`); `dhcli schema run --of function:<kind>` lists the run kinds of a function kind; `dhcli schema <entity> <kind>` prints the fields, their types, required ones, defaults and allowed values (`dhcli schema function python`). The header's `Prefix` says where the fields go in the object (`spec`, `metadata` or `status`); `-o json` prints the JSON Schema itself.
    - **Nested `spec.source`**: In code-backed Functions (`python`, `dbt`, `openinference`, `guardrail`, and optionally `container`) and Workflows (`hera`; `kfp` is deprecated), source fields (`lang`, `handler`, `base64`, `source`, `init_function` where the kind has it) **MUST** be nested under `spec.source`. `flower-app` takes `spec.fab_source` instead.
    - **Base64 Encoding for Local Scripts**: Because `dhcli create` sends YAML directly to DigitalHub Core without reading local `.py` or `.sql` files from disk, always Base64-encode local files (`base64 < handler.py | tr -d '\n'`) into `spec.source.base64`.
    - **Input Entity Format (`spec.inputs`)**: Inside `run.yaml`, reference input Dataitems, Artifacts, and Models using `store://<project>/<entity-type>/<kind>/<name>:<uuid>` keys (without `:<uuid>` the key means the latest version).
@@ -41,7 +66,7 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
 
 ## 2. Procedural Agent Skills (`.agents/skills/dh-*/SKILL.md`)
 
-When executing a multi-step platform task, load and follow the corresponding procedural **Skill** runbook first. `dhcli init --agent` installs this router and all skills from the `templates/` directory of the CLI repository (or from the copies built into the CLI): skills go into `.agents/skills/` in the current working directory, alongside `AGENTS.md` and a `CLAUDE.md` pointer. The links below refer to the installed local skills; only their knowledge references are remote and version-pinned:
+When executing a multi-step platform task, load and follow the corresponding procedural **Skill** runbook first. With Core's MCP server connected, carry out its platform steps with the MCP tools instead of the `dhcli` commands it shows (section 0). `dhcli init --agent` installs this router and all skills from the `templates/` directory of the CLI repository (or from the copies built into the CLI): skills go into `.agents/skills/` in the current working directory, alongside `AGENTS.md` and a `CLAUDE.md` pointer. The links below refer to the installed local skills; only their knowledge references are remote and version-pinned:
 
 | Skill Name | Path | When to Trigger |
 | :--- | :--- | :--- |

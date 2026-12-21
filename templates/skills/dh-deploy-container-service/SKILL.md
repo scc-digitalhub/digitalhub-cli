@@ -7,6 +7,8 @@ description: Register custom Docker/OCI container Functions and run them as Kube
 
 Use this procedural workflow whenever running a pre-built Docker/OCI image as a batch job (`container+job`), deploying a web UI or REST API (`container+serve`, such as Streamlit, Gradio, FastAPI), running a background worker (`container+deploy`), or building a container image in-cluster (`container+build`).
 
+> **Core MCP server first.** If Core's MCP server is connected (section 0 of `AGENTS.md`), first search its documentation with `docs_search` and read it with `docs_get`: it is up to date with the connected Core, while this skill is a local copy and may be older, so where they differ follow the documentation (and `describe` over both), and use it instead of the knowledge links below. Then do the platform operations of this workflow with its tools (`describe`, `list`, `get`, `create`, `update`, `delete`, `perform`) instead of the `dhcli` commands shown here. Keep `dhcli` for environment setup and login, file uploads and downloads, secret values, and service access (`services`, `port-forward`, `proxy`).
+
 ## Reference Knowledge (Pinned to Platform Version)
 - **Container Runtime Specification**: [container.md](<%DOCS%>/knowledge/runtimes/container.md)
 - **Kubernetes Resources, Volumes, Secrets & Ports**: [kubernetes-resources.md](<%DOCS%>/knowledge/management/kubernetes-resources.md)

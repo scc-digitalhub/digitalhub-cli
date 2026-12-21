@@ -7,6 +7,8 @@ description: Author multi-step DAG pipelines in Python using Hera (Argo; kfp is 
 
 Use this procedural workflow whenever chaining multiple DigitalHub Functions into automated pipelines using Hera (Argo Workflows), and scheduling runs with cron (`scheduler`) or event-driven (`lifecycle`) Triggers. The workflow kind `kfp` (Kubeflow Pipelines) is deprecated: write new pipelines with `hera`.
 
+> **Core MCP server first.** If Core's MCP server is connected (section 0 of `AGENTS.md`), first search its documentation with `docs_search` and read it with `docs_get`: it is up to date with the connected Core, while this skill is a local copy and may be older, so where they differ follow the documentation (and `describe` over both), and use it instead of the knowledge links below. Then do the platform operations of this workflow with its tools (`describe`, `list`, `get`, `create`, `update`, `delete`, `perform`) instead of the `dhcli` commands shown here. Keep `dhcli` for environment setup and login, file uploads and downloads, secret values, and service access (`services`, `port-forward`, `proxy`).
+
 ## Reference Knowledge (Pinned to Platform Version)
 - **Hera Workflow Runtime**: [hera.md](<%DOCS%>/knowledge/runtimes/hera.md)
 - **Hera Pipeline DSL**: [workflow-pipelines-dsl.md](<%DOCS%>/knowledge/sdk/workflow-pipelines-dsl.md)

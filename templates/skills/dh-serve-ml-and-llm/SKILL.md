@@ -7,6 +7,8 @@ description: Deploy machine learning models (sklearnserve, mlflowserve) and gene
 
 Use this procedural workflow whenever deploying trained Classical ML models (`sklearn`, `mlflow`) as Open Inference Protocol v2 services (MLServer) or deploying Generative AI and Hugging Face models (LLMs, embedding models, speech-to-text) via vLLM.
 
+> **Core MCP server first.** If Core's MCP server is connected (section 0 of `AGENTS.md`), first search its documentation with `docs_search` and read it with `docs_get`: it is up to date with the connected Core, while this skill is a local copy and may be older, so where they differ follow the documentation (and `describe` over both), and use it instead of the knowledge links below. Then do the platform operations of this workflow with its tools (`describe`, `list`, `get`, `create`, `update`, `delete`, `perform`) instead of the `dhcli` commands shown here. Keep `dhcli` for environment setup and login, file uploads and downloads, secret values, and service access (`services`, `port-forward`, `proxy`).
+
 ## Reference Knowledge (Pinned to Platform Version)
 - **Serving Runtimes Overview**: [runtimes/index.md](<%DOCS%>/knowledge/runtimes/index.md)
 - **vLLM Serving Runtime (`vllmserve-*`)**: [vllmserve.md](<%DOCS%>/knowledge/runtimes/vllmserve.md)

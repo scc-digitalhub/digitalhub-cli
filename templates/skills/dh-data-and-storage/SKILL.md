@@ -7,6 +7,8 @@ description: Upload local files, datasets, and model weights to S3 via dhcli upl
 
 Use this procedural workflow whenever uploading local files/directories to the project's S3 datalake, registering structured `table` Dataitems (`s3://`, `https://`, or `sql://`), registering public artifacts, or downloading entities to local disk.
 
+> **Core MCP server first.** If Core's MCP server is connected (section 0 of `AGENTS.md`), first search its documentation with `docs_search` and read it with `docs_get`: it is up to date with the connected Core, while this skill is a local copy and may be older, so where they differ follow the documentation (and `describe` over both), and use it instead of the knowledge links below. Then do the platform operations of this workflow with its tools (`describe`, `list`, `get`, `create`, `update`, `delete`, `perform`) instead of the `dhcli` commands shown here. Keep `dhcli` for environment setup and login, file uploads and downloads, secret values, and service access (`services`, `port-forward`, `proxy`).
+
 ## Reference Knowledge (Pinned to Platform Version)
 - **Dataitem Entity (`dataitem`, `table`, `croissant`)**: [dataitem.md](<%DOCS%>/knowledge/entities/dataitem.md)
 - **Artifact Entity (`artifact`)**: [artifact.md](<%DOCS%>/knowledge/entities/artifact.md)
