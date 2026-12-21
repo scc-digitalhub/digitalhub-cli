@@ -206,7 +206,9 @@ func Run(ctx context.Context, env *environment.Env, resolve Resolver, o Options)
 			// builds absolute URLs and redirects that point back to this
 			// port-forward (http://localhost:<port>). The proxy accepts it only
 			// as a loopback origin; otherwise the service sees its public
-			// proxy address.
+			// proxy address. X-Proxy-Forwarded-Host is the proxy's own header
+			// and takes priority (front ends may overwrite X-Forwarded-Host).
+			pr.Out.Header.Set("X-Proxy-Forwarded-Host", pr.In.Host)
 			pr.Out.Header.Set("X-Forwarded-Host", pr.In.Host)
 			pr.Out.Header.Set("X-Forwarded-Proto", "http")
 
