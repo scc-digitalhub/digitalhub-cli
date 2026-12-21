@@ -66,20 +66,20 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
 
 ## 2. Procedural Agent Skills (`.agents/skills/dh-*/SKILL.md`)
 
-When executing a multi-step platform task, load and follow the corresponding procedural **Skill** runbook first. With Core's MCP server connected, carry out its platform steps with the MCP tools instead of the `dhcli` commands it shows (section 0). `dhcli init --agent` installs this router and all skills from the `templates/` directory of the CLI repository (or from the copies built into the CLI): skills go into `.agents/skills/` in the current working directory, alongside `AGENTS.md` and a `CLAUDE.md` pointer. The links below refer to the installed local skills; only their knowledge references are remote and version-pinned:
+When carrying out a multi-step platform task, load the matching **skill** first. A skill gives the outline of the task: what to build and in which order, the steps that only run locally (encoding sources, uploads, port-forwarding), the pitfalls, and the documentation to read. Each platform step names the MCP tool to use when Core's MCP server is connected and the `dhcli` command to use otherwise (section 0); field details are left to the documentation. `dhcli init --agent` installs this router and the skills from the `templates/` directory of the CLI repository (or from the copies built into the CLI) in the current working directory: the skills go into `.agents/skills/`, and also into `.claude/skills/`, where Claude Code discovers them. The links below refer to the installed skills; only their knowledge references are remote and version-pinned:
 
 | Skill Name | Path | When to Trigger |
 | :--- | :--- | :--- |
-| **`dh-environment-setup`** | [`dh-environment-setup`](.agents/skills/dh-environment-setup/SKILL.md) | Registering Core endpoints (`dhcli register`), logging in (`dhcli login`), switching environments (`dhcli use`), bootstrapping `.venv` (`dhcli init --venv`), or creating a Project. |
-| **`dh-secure-and-configure-secrets`** | [`dh-secure-and-configure-secrets`](.agents/skills/dh-secure-and-configure-secrets/SKILL.md) | Creating project secrets with `dhcli create secret` and securely injecting credentials into runs via `spec.secrets`. |
-| **`dh-data-and-storage`** | [`dh-data-and-storage`](.agents/skills/dh-data-and-storage/SKILL.md) | Uploading local files/datasets/models to S3 (`dhcli upload`), registering remote HTTPS/SQL tables, or downloading entities (`dhcli download`). |
-| **`dh-author-and-run-python`** | [`dh-author-and-run-python`](.agents/skills/dh-author-and-run-python/SKILL.md) | Writing Python functions (`job`/`serve`), Base64-encoding handlers, applying image-reuse fast retries, and running via `dhcli run`. |
-| **`dh-transform-with-dbt`** | [`dh-transform-with-dbt`](.agents/skills/dh-transform-with-dbt/SKILL.md) | Authoring SQL transformations in dbt, Base64-encoding `.sql` into a `kind: dbt` Function, and executing `dbt+transform` over `table` Dataitems. |
-| **`dh-deploy-container-service`** | [`dh-deploy-container-service`](.agents/skills/dh-deploy-container-service/SKILL.md) | Running custom Docker/OCI containers as Kubernetes batch jobs (`container+job`), HTTP microservices/UIs (`container+serve`), or deployments (`container+deploy`), and opening web UIs in the browser (`dhcli proxy`). |
-| **`dh-serve-ml-and-llm`** | [`dh-serve-ml-and-llm`](.agents/skills/dh-serve-ml-and-llm/SKILL.md) | Deploying Scikit-Learn (`sklearnserve`), MLflow (`mlflowserve`), or LLM/embedding/speech models on vLLM (`vllmserve-text`, `vllmserve-pooling`, `vllmserve-speech`); `huggingfaceserve` is deprecated: serve `huggingface` models with `vllmserve-*`. |
-| **`dh-guardrail-and-evaluate-llm`** | [`dh-guardrail-and-evaluate-llm`](.agents/skills/dh-guardrail-and-evaluate-llm/SKILL.md) | Deploying guardrails that inspect or change the requests and responses of a served model (`guardrail+serve`) and custom Python inference over the Open Inference Protocol v2 (`openinference+serve`). |
-| **`dh-orchestrate-workflow`** | [`dh-orchestrate-workflow`](.agents/skills/dh-orchestrate-workflow/SKILL.md) | Authoring multi-step Hera (Argo) pipelines in Python (`kfp` is deprecated), registering via `dhcli create workflow`, executing `hera+build` then `hera+pipeline`, and creating Triggers (`dhcli create trigger`). |
-| **`dh-troubleshoot-run`** | [`dh-troubleshoot-run`](.agents/skills/dh-troubleshoot-run/SKILL.md) | Diagnosing `ERROR` runs, retrieving per-container logs (`dhcli log -c`), fixing the cause and creating a new run. |
+| **`dh-environment-setup`** | [`dh-environment-setup`](.agents/skills/dh-environment-setup/SKILL.md) | Registering, selecting and logging in to Core environments, initializing the workspace with `dhcli init` (`.env`, venv, agent files, MCP server), or opening or creating a project. |
+| **`dh-secure-and-configure-secrets`** | [`dh-secure-and-configure-secrets`](.agents/skills/dh-secure-and-configure-secrets/SKILL.md) | Storing credentials the platform does not provide as project secrets and injecting them into runs via `spec.secrets`. |
+| **`dh-data-and-storage`** | [`dh-data-and-storage`](.agents/skills/dh-data-and-storage/SKILL.md) | Uploading local files, datasets and models, registering data that already lives in S3, HTTP(S) or SQL, or downloading entities. |
+| **`dh-author-and-run-python`** | [`dh-author-and-run-python`](.agents/skills/dh-author-and-run-python/SKILL.md) | Writing Python functions, running them as jobs (`python+job`) or services (`python+serve`), building dependencies (`python+build`), fast retries with image reuse. |
+| **`dh-transform-with-dbt`** | [`dh-transform-with-dbt`](.agents/skills/dh-transform-with-dbt/SKILL.md) | SQL transformations in dbt over `table` dataitems (`dbt+transform`). |
+| **`dh-deploy-container-service`** | [`dh-deploy-container-service`](.agents/skills/dh-deploy-container-service/SKILL.md) | Running Docker/OCI images as jobs (`container+job`), HTTP services and web UIs (`container+serve`) or deployments (`container+deploy`), and opening them with `dhcli port-forward` or `dhcli proxy`. |
+| **`dh-serve-ml-and-llm`** | [`dh-serve-ml-and-llm`](.agents/skills/dh-serve-ml-and-llm/SKILL.md) | Serving Scikit-Learn (`sklearnserve`), MLflow (`mlflowserve`), or LLM/embedding/speech models on vLLM (`vllmserve-text`, `vllmserve-pooling`, `vllmserve-speech`); `huggingfaceserve` is deprecated: serve `huggingface` models with `vllmserve-*`. |
+| **`dh-guardrail-and-evaluate-llm`** | [`dh-guardrail-and-evaluate-llm`](.agents/skills/dh-guardrail-and-evaluate-llm/SKILL.md) | Guardrails that inspect or change the requests and responses of a served model (`guardrail+serve`) and custom Python inference over the Open Inference Protocol v2 (`openinference+serve`). |
+| **`dh-orchestrate-workflow`** | [`dh-orchestrate-workflow`](.agents/skills/dh-orchestrate-workflow/SKILL.md) | Hera (Argo) pipelines in Python (`kfp` is deprecated): `hera+build` then `hera+pipeline`, and scheduled or lifecycle triggers. |
+| **`dh-troubleshoot-run`** | [`dh-troubleshoot-run`](.agents/skills/dh-troubleshoot-run/SKILL.md) | Runs in `ERROR` or stuck, rejected operations: status, per-container logs, fixing the cause and creating a new run. |
 
 ---
 
@@ -137,10 +137,10 @@ When executing a multi-step platform task, load and follow the corresponding pro
 
 ---
 
-## 4. Pre-Flight Verification Checklist Before Running `dhcli`
+## 4. Pre-Flight Verification Checklist Before Creating Objects
 
 - [ ] Names use lowercase letters, digits and hyphens; a `project` name matches `^[a-z0-9-]+$` (2 to 38 chars).
 - [ ] For `python` / `dbt` / `hera` / `openinference` / `guardrail`, source code is nested under `spec.source.base64` (single-line Base64) and, for Python code, `spec.source.handler` names a function of that code.
 - [ ] When uploading a new entity via `dhcli upload`, the kind is the entity's base kind unless `-k` is given (e.g. `dhcli upload dataitem -n sales -k table -f sales.csv`).
-- [ ] When running a function via `dhcli run <kind>+<action> -p <project> -n <fn-name> -f run.yaml`, `run.yaml` contains `spec:` with `inputs` (`store://...`), `parameters`, and `resources`—and does **not** hardcode `spec.function` or `spec.task`.
+- [ ] A run spec holds `inputs` (`store://...`), `parameters` and `resources`. With `dhcli run <kind>+<action> -p <project> -n <fn-name> -f run.yaml`, `run.yaml` does **not** set `spec.function` or `spec.task`: `dhcli run` sets them. With the MCP `create` tool, the run object **must** set them: `spec.task` (e.g. `python+job`) and `spec.function` (`<kind>://<project>/<name>:<id>`, or `spec.workflow` for workflows).
 - [ ] All `spec.envs[].value` entries are quoted strings, and sensitive tokens are referenced via `spec.secrets` rather than plaintext env vars.

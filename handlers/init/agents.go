@@ -41,25 +41,45 @@ type agentWorkspace struct {
 
 // installAgentWorkspace fetches the connected Core version and installs
 // the latest agent templates (falling back to embedded templates if offline)
-// in the current working directory.
-func installAgentWorkspace(overwrite bool) error {
+// in the current working directory. It returns the paths to ignore in .gitignore.
+func installAgentWorkspace(overwrite bool) ([]string, error) {
 	root, err := os.Getwd()
 	if err != nil {
-		return fmt.Errorf("resolve agent workspace: %w", err)
+		return nil, fmt.Errorf("resolve agent workspace: %w", err)
 	}
 	agent, err := prepareAgentWorkspace(
 		&http.Client{Timeout: 30 * time.Second},
 		viper.GetString(keys.DhCoreEndpoint), root, overwrite,
 	)
 	if err != nil {
-		return fmt.Errorf("prepare agent workspace: %w", err)
+		return nil, fmt.Errorf("prepare agent workspace: %w", err)
 	}
 	if err := agent.install(); err != nil {
-		return fmt.Errorf("install agent workspace: %w", err)
+		return nil, fmt.Errorf("install agent workspace: %w", err)
 	}
 	fmt.Printf("Agent templates source: %s\n", agent.templateSource)
 	log.Printf("Agent workspace installed in %s (Core %s), knowledge pinned to %s/knowledge", agent.root, agent.version, agent.docsURL)
-	return nil
+	return agent.ignorePaths(), nil
+}
+
+// ignorePaths returns the installed paths to ignore: the agent files, the whole agent-neutral
+// skills directory, and only the installed skill directories under .claude/skills, which may hold
+// the user's own skills.
+func (w *agentWorkspace) ignorePaths() []string {
+	paths := []string{"AGENTS.md", "CLAUDE.md", templates.AgentSkillsDir}
+	seen := make(map[string]bool)
+	for _, path := range w.paths() {
+		rest, ok := strings.CutPrefix(path, templates.ClaudeSkillsDir+"/")
+		if !ok {
+			continue
+		}
+		name, _, _ := strings.Cut(rest, "/")
+		if !seen[name] {
+			seen[name] = true
+			paths = append(paths, templates.ClaudeSkillsDir+"/"+name)
+		}
+	}
+	return paths
 }
 
 // docsBranches returns the docs branches that may hold the knowledge of a Core version,

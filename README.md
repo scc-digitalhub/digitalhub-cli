@@ -184,10 +184,12 @@ digitalhub-cli/templates/           User's working repository/
   AGENTS.md                          AGENTS.md
   CLAUDE.md                          CLAUDE.md
   skills/dh-*/SKILL.md                .agents/skills/dh-*/SKILL.md
+                                     .claude/skills/dh-*/SKILL.md
 ```
 
-The destination is the current working directory. `CLAUDE.md`
-directs Claude to `AGENTS.md`, which links to the local, agent-neutral skills.
+The destination is the current working directory. `CLAUDE.md` imports `AGENTS.md`, which links
+to the local, agent-neutral skills in `.agents/skills/`. Each skill is also written to
+`.claude/skills/`, the only project location where Claude Code discovers skills.
 Every `<%DOCS%>` placeholder becomes `https://raw.githubusercontent.com/scc-digitalhub/docs/0.16`
 in this example. Knowledge stays remote under that branch's `knowledge/` folder and is
 fetched by the agent when needed. Relative knowledge links resolve against the fetched
@@ -233,7 +235,8 @@ without `headersHelper` keep the written token: run `dhcli init --mcp --overwrit
 Other servers in the file are kept; an existing server with the Core's name is replaced only with
 `--overwrite`. The file is owner-readable only and should not be committed.
 As the final step, `init` creates or updates `.gitignore` with the output paths of the selected
-steps. Agent initialization adds `AGENTS.md`, `CLAUDE.md`, and `.agents/skills/`; unrelated paths
+steps. Agent initialization adds `AGENTS.md`, `CLAUDE.md`, `.agents/skills/`, and each installed
+`.claude/skills/dh-*/` directory, so your own Claude Code skills stay tracked; unrelated paths
 are not added. A venv
 outside the current directory cannot be ignored by this `.gitignore` and is reported for manual
 handling. If a step fails, `.gitignore` is not updated. Use `--skip-gitignore` to leave it

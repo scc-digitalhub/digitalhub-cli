@@ -1,115 +1,62 @@
 ---
 name: dh-data-and-storage
-description: Upload local files, datasets, and model weights to S3 via dhcli upload, register external S3, HTTPS, or SQL tables via dhcli create, and download entities locally via dhcli download.
+description: Move data in and out of DigitalHub - upload local files, datasets and model weights with dhcli upload, register data that already lives in S3, HTTP(S) or SQL as dataitems, artifacts or models, and download them locally with dhcli download.
 ---
 
-# Skill: Managing Dataitems, Artifacts & Models in Storage
+# Skill: Dataitems, Artifacts & Models in Storage
 
-Use this procedural workflow whenever uploading local files/directories to the project's S3 datalake, registering structured `table` Dataitems (`s3://`, `https://`, or `sql://`), registering public artifacts, or downloading entities to local disk.
+Use this skill when uploading local files or folders to the project's store, registering data that already exists elsewhere (`s3://`, `https://`, `sql://`) as dataitems (e.g. `table`), artifacts or models, or downloading them to local disk.
 
-> **Core MCP server first.** If Core's MCP server is connected (section 0 of `AGENTS.md`), first search its documentation with `docs_search` and read it with `docs_get`: it is up to date with the connected Core, while this skill is a local copy and may be older, so where they differ follow the documentation (and `describe` over both), and use it instead of the knowledge links below. Then do the platform operations of this workflow with its tools (`describe`, `list`, `get`, `create`, `update`, `delete`, `perform`) instead of the `dhcli` commands shown here. Keep `dhcli` for environment setup and login, file uploads and downloads, secret values, and service access (`services`, `port-forward`, `proxy`).
+> **Tools and docs.** Uploads and downloads go through `dhcli` only: Core's MCP server does not transfer files. For the other steps, use the MCP tools when the server is connected, else `dhcli` (section 0 of `AGENTS.md`). For details (kinds and their spec fields), search the documentation of the connected Core (`docs_search` with the terms below, then `docs_get`) or, without the MCP server, read the knowledge pages below, and check each object against `describe` (or `dhcli schema`). Where the documentation differs from this skill, follow the documentation.
 
-## Reference Knowledge (Pinned to Platform Version)
-- **Dataitem Entity (`dataitem`, `table`, `croissant`)**: [dataitem.md](<%DOCS%>/knowledge/entities/dataitem.md)
-- **Artifact Entity (`artifact`)**: [artifact.md](<%DOCS%>/knowledge/entities/artifact.md)
-- **Model Entity (`model`, `sklearn`, `mlflow`, `huggingface`, `onnx`, `tflite`, ...)**: [model.md](<%DOCS%>/knowledge/entities/model.md)
-- **CLI Storage & Services Reference**: [storage-and-services.md](<%DOCS%>/knowledge/cli/storage-and-services.md)
+## Documentation
 
----
+- **Search terms**: `dataitem`, `table`, `artifact`, `model kinds`, `dhcli upload`.
+- **Knowledge**: [dataitem.md](<%DOCS%>/knowledge/entities/dataitem.md), [artifact.md](<%DOCS%>/knowledge/entities/artifact.md), [model.md](<%DOCS%>/knowledge/entities/model.md), [storage-and-services.md](<%DOCS%>/knowledge/cli/storage-and-services.md)
 
-## 1. Pre-Flight Checklist
-- [ ] Target `<project>` exists (`dhcli get projects <project> -o json`).
-- [ ] Entity names use lowercase letters, digits and hyphens, which are safe everywhere (e.g. `raw-traffic-data`, not `raw_traffic.csv`).
+## Before You Start
 
----
+- [ ] The project exists.
+- [ ] Names use lowercase letters, digits and hyphens (`raw-traffic-data`, not `raw_traffic.csv`).
 
-## 2. Step-by-Step Procedure
+## Procedure
 
-### Scenario A: Upload a Local File or Directory to S3 (`dhcli upload`)
-`dhcli upload` with `-n` creates a new entity (a new version when the name exists), writes the local file or folder to the path Core assigns (`spec.path`), and moves the entity from `CREATED` through `UPLOADING` to `READY` (or `ERROR`, with the cause in `status.message`).
+### A. Upload Local Files (`dhcli` Only)
 
-> **Kind**: a new entity gets the base kind of the entity (`artifact`, `dataitem`, `model`); pass `-k` for a typed kind, e.g. `-k table` or `-k sklearn`.
+`dhcli upload` with `-n` creates the entity (a new version if the name exists), writes the file or folder to the path Core assigns (`spec.path`), and moves it from `CREATED` through `UPLOADING` to `READY` (or `ERROR`, with the cause in `status.message`). The kind is the entity's base kind (`artifact`, `dataitem`, `model`) unless `-k` gives another (`table`, `sklearn`, `mlflow`, `huggingface`, ...):
 
 ```bash
-# Upload an unstructured file or archive as kind: artifact
-dhcli upload artifact -p <project> -n <artifact-name> -f ./path/to/file.tar.gz -v
-
-# Upload a CSV or Parquet file as kind: dataitem
-dhcli upload dataitem -p <project> -n <dataitem-name> -f ./path/to/data.parquet -v
-
-# Upload generic model weights or directory as kind: model
-dhcli upload model -p <project> -n <model-name> -f ./path/to/model_dir -v
+dhcli upload artifact -p <project> -n <name> -f ./file.tar.gz
+dhcli upload dataitem -p <project> -n <name> -k table -f ./data.parquet
+dhcli upload model -p <project> -n <name> -k sklearn -f ./model.pkl
 ```
 
-Verify the uploaded entity and retrieve its `<uuid>` and `store://` key (`store://<project>/<entity-type>/<kind>/<name>:<uuid>`):
-```bash
-dhcli get dataitems -p <project> -n <dataitem-name> -o json
+- **More than a kind** (a description, spec fields): create the entity first without `spec.path` (MCP `create`; `dhcli create dataitems -p <project> -f table.yaml`), then upload into its id: `dhcli upload dataitem <id> -p <project> -f ./data.parquet`.
+- **More files into an entity** (also `READY`; its `spec.path` must be a folder ending in `/`): `dhcli upload artifact <id> -p <project> -f ./more-files --add` (`--overwrite` to replace files already there).
+
+Then `get` the entity (`dhcli get dataitems -p <project> -n <name> -o json`) for its id and key: `store://<project>/<entity-type>/<kind>/<name>:<id>`.
+
+### B. Register Data Where It Is
+
+For data that already exists in remote storage or on the web, create the entity with `spec.path` set to it, `READY`:
+
+```yaml
+kind: table                  # or artifact, model kinds, ...
+name: <name>
+spec:
+  path: "https://example.com/data.csv"   # or s3://..., sql://...
 ```
 
-To add files to an existing entity (also `READY`), pass its `<uuid>` and `--add`. Its `spec.path` must be a folder (ending with `/`); files already there are kept, and the upload fails if any file to upload already exists unless you pass `--overwrite`:
+- **MCP**: `describe` the kind, then `create` the entity with these fields and `status.state: READY`.
+- **dhcli**: add `project: <project>`, then `dhcli create dataitems -p <project> -f external.yaml --ready` (`artifacts`, `models` for the others).
+
+Without `READY` the entity stays `CREATED`. Registered data is never owned by the entity: deleting the entity leaves it in place. In handlers, read it with the SDK (`as_df()` for `table`, `download()` for any kind).
+
+### C. Download (`dhcli` Only)
+
+The entity's `spec.path` must be `s3://`, `http://` or `https://` (not `sql://`):
+
 ```bash
-dhcli upload artifact <uuid> -p <project> -f ./more-files --add
-```
-
-### Scenario B: Upload a Local File into a Typed Kind (`table`, `sklearn`, `mlflow`, `huggingface`)
-When you need a specific sub-kind such as `kind: table` (for Dataitems) or `kind: sklearn` / `mlflow` / `huggingface` (for Models), pass it with `-k`:
-```bash
-dhcli upload dataitem -p <project> -n <dataset-name> -k table -f ./data.parquet
-```
-When the entity needs more than a kind (a description, a spec), define it first and upload into it:
-1. Create the typed metadata manifest first via `dhcli create`. Leave `spec.path` out: Core assigns the entity's own folder (`<store>/<project>/dataitem/<name>/<id>/`) when the upload starts:
-   ```yaml
-   # table.yaml
-   kind: table
-   name: <dataset-name>
-   project: <project>
-   metadata:
-     description: "Tabular dataset stored in S3"
-   ```
-   ```bash
-   dhcli create dataitems -p <project> -f table.yaml
-   ```
-2. Fetch the newly created `<uuid>`:
-   ```bash
-   dhcli get dataitems -p <project> -n <dataset-name> -o json
-   ```
-3. Upload the local file into that specific `<uuid>`:
-   ```bash
-   dhcli upload dataitem <uuid> -p <project> -f ./data.parquet -v
-   ```
-
-### Scenario C: Register an Existing External `s3://`, `http(s)://`, or `sql://` Dataset or Artifact (`dhcli create`)
-If the dataset or file already exists in remote storage or on the web, register its catalog metadata directly with `dhcli create` (no upload needed):
-- For a remote table (`s3://...`, `https://.../data.csv`, or `sql://...`):
-  ```yaml
-  kind: table
-  name: <table-name>
-  project: <project>
-  spec:
-    path: "https://raw.githubusercontent.com/.../data.csv"
-  ```
-  ```bash
-  dhcli create dataitems -p <project> -f external-table.yaml --ready
-  ```
-- For a remote public artifact (e.g. PDF, audio, zip archive):
-  ```yaml
-  kind: artifact
-  name: <artifact-name>
-  project: <project>
-  spec:
-    path: "https://example.com/document.pdf"
-  ```
-  ```bash
-  dhcli create artifacts -p <project> -f external-artifact.yaml --ready
-  ```
-`--ready` creates the entity `READY`; without it the entity stays `CREATED`. Registered data stays where it is and is never owned by the entity: deleting the entity leaves it in place. Inside a Python handler, read it with the SDK (`table.as_df()` for `table` dataitems, `download()` for any kind).
-
-### Scenario D: Download an Entity from S3 to Local Disk (`dhcli download`)
-`dhcli download` reads the entity's `spec.path`, which must be an `s3://`, `http://` or `https://` path (a `sql://` table cannot be downloaded this way).
-```bash
-# Download the latest version by name (-n)
-dhcli download dataitem -p <project> -n <dataitem-name> -d ./local_dir
-
-# Download a specific version by UUID (<id>)
-dhcli download model <uuid> -p <project> -d ./local_model
+dhcli download dataitem -p <project> -n <name> -d ./local_dir   # latest version
+dhcli download model <id> -p <project> -d ./local_model        # a given version
 ```

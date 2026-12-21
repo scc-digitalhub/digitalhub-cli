@@ -240,19 +240,35 @@ func loadEmbeddedRaw() (map[string][]byte, error) {
 	return raw, err
 }
 
+// Every skill goes to both skill directories of the workspace: AgentSkillsDir, read by agents that
+// follow the agent-neutral layout, and ClaudeSkillsDir, the only project location Claude Code
+// discovers skills in.
+const (
+	AgentSkillsDir  = ".agents/skills"
+	ClaudeSkillsDir = ".claude/skills"
+)
+
+// skillTargets returns the workspace paths of a skills/<...> template file.
+func skillTargets(relPath string) []string {
+	rest := strings.TrimPrefix(relPath, "skills/")
+	return []string{AgentSkillsDir + "/" + rest, ClaudeSkillsDir + "/" + rest}
+}
+
 func renderRawMap(raw map[string][]byte, docsURL string) (map[string]string, error) {
 	rendered := make(map[string]string, len(raw))
 	for relPath, content := range raw {
-		target := relPath
+		targets := []string{relPath}
 		if strings.HasPrefix(relPath, "skills/") {
-			target = ".agents/" + relPath
+			targets = skillTargets(relPath)
 		}
 		result, err := mustache.RenderRaw("{{=<% %>=}}\n"+string(content), true, map[string]string{"DOCS": docsURL})
 		if err != nil {
 			return nil, fmt.Errorf("render template %s: %w", relPath, err)
 		}
 		result = strings.ReplaceAll(result, "{{DOCS}}", docsURL)
-		rendered[target] = result
+		for _, target := range targets {
+			rendered[target] = result
+		}
 	}
 	return rendered, nil
 }

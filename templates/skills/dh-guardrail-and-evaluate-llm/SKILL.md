@@ -1,134 +1,99 @@
 ---
 name: dh-guardrail-and-evaluate-llm
-description: Deploy real-time LLM input/output safety guardrails (guardrail+serve, Envoy external processors attached to a served model) and custom Open Inference Protocol v2 endpoints (openinference+serve) on DigitalHub via dhcli.
+description: Put safety guardrails in front of a model served on DigitalHub (guardrail+serve, Envoy external processors that inspect or change requests and responses, e.g. PII redaction, prompt-injection or toxicity filters), and serve custom Python inference over the Open Inference Protocol v2 (openinference+serve).
 ---
 
-# Skill: Deploying LLM Safety Guardrails & OpenInference Microservices
+# Skill: LLM Guardrails & OpenInference Services
 
-Use this procedural workflow whenever deploying input/output content safety filters (PII redaction, toxic language detection, prompt injection defense) in front of a served model, or custom Python inference handlers over the Open Inference Protocol v2.
+Use this skill when filtering the requests or responses of a served model (PII redaction, toxic language, prompt-injection defense), or serving custom Python inference code over the Open Inference Protocol v2.
 
-> **Core MCP server first.** If Core's MCP server is connected (section 0 of `AGENTS.md`), first search its documentation with `docs_search` and read it with `docs_get`: it is up to date with the connected Core, while this skill is a local copy and may be older, so where they differ follow the documentation (and `describe` over both), and use it instead of the knowledge links below. Then do the platform operations of this workflow with its tools (`describe`, `list`, `get`, `create`, `update`, `delete`, `perform`) instead of the `dhcli` commands shown here. Keep `dhcli` for environment setup and login, file uploads and downloads, secret values, and service access (`services`, `port-forward`, `proxy`).
+> **Tools and docs.** Each step names the Core MCP tool to use when its server is connected, then the `dhcli` command to use otherwise (section 0 of `AGENTS.md`); service access (`services`, `port-forward`) is `dhcli` only. Field details (processing modes, the handler's event and return formats, tensors, ports) are not repeated here: read them in the documentation of the connected Core (`docs_search` with the terms below, then `docs_get`) or, without the MCP server, in the knowledge pages below, and check each object against `describe` (or `dhcli schema`) before creating it. Where the documentation differs from this skill, follow the documentation.
 
-## Reference Knowledge (Pinned to Platform Version)
-- **Guardrail Runtime Specification**: [guardrail.md](<%DOCS%>/knowledge/runtimes/guardrail.md)
-- **OpenInference Runtime Specification**: [openinference.md](<%DOCS%>/knowledge/runtimes/openinference.md)
-- **Service Networking & Port-Forwarding**: [storage-and-services.md](<%DOCS%>/knowledge/cli/storage-and-services.md)
-- **Kubernetes Compute Resources**: [kubernetes-resources.md](<%DOCS%>/knowledge/management/kubernetes-resources.md)
+## Documentation
 
----
+- **Search terms**: `guardrail runtime`, `processing_mode`, `envoygw extension`, `openinference runtime`.
+- **Knowledge**: [guardrail.md](<%DOCS%>/knowledge/runtimes/guardrail.md), [openinference.md](<%DOCS%>/knowledge/runtimes/openinference.md), [storage-and-services.md](<%DOCS%>/knowledge/cli/storage-and-services.md), [kubernetes-resources.md](<%DOCS%>/knowledge/management/kubernetes-resources.md)
 
-## 1. Pre-Flight Checklist
-- [ ] Target `<project>` exists (`dhcli get projects <project> -o json`).
-- [ ] Entity names use lowercase letters, digits and hyphens.
-- [ ] `spec.source.handler` names a function of the script.
+## Before You Start
 
----
+- [ ] The project exists; names use lowercase letters, digits and hyphens.
+- [ ] For a guardrail, the model to protect is served by a function of the project (see `dh-serve-ml-and-llm`).
 
-## 2. Step-by-Step Procedure
+## Procedure
 
-### Step 1: Write and Base64-Encode the Guardrail Script (`guard.py`)
-A guardrail is not called directly: the gateway calls it, as an Envoy external processor (port 5051), on the traffic of another service. `processing_mode` decides what it sees: `preprocessor` (incoming requests, returned changed or not to the upstream service; a response with a status ends the call), `postprocessor` (outgoing responses) or `wrapprocessor` (both). The handler receives `context` and `event`; the event and return formats are those of the DigitalHub serverless `extproc` trigger (third-party to Core), which marks the phase in the `processing-phase` header (`2` = request body):
+### 1. Write and Encode the Handler
+
+A guardrail is never called directly: the gateway calls it, as an Envoy external processor, on the traffic of the served model. `processing_mode` sets what it sees: `preprocessor` (requests), `postprocessor` (responses) or `wrapprocessor` (both). The handler gets `context` and `event` in the format of the serverless `extproc` trigger; for example, a preprocessor that blocks a phrase:
 
 ```python
 def validate_prompt(context, event):
-    """Preprocessor: block requests whose body contains a forbidden phrase."""
-    if event.headers.get("processing-phase", b"").decode() != "2":
+    if event.headers.get("processing-phase", b"").decode() != "2":   # 2: request body
         return event.body
     text = event.body.decode("utf-8")
-
-    # Basic heuristic check (replace with ML or regex filter)
-    forbidden = ["DROP TABLE", "IGNORE PREVIOUS INSTRUCTIONS"]
-    for phrase in forbidden:
-        if phrase in text.upper():
-            return context.Response(body=f"Violates safety policy: {phrase}",
-                                    content_type="text/plain", status_code=403)
-
+    if "IGNORE PREVIOUS INSTRUCTIONS" in text.upper():
+        return context.Response(body="Violates safety policy", content_type="text/plain", status_code=403)
     return text
 ```
 
-Encode the script:
-```bash
-base64 < guard.py | tr -d '\n'
-```
+An `openinference` handler gets an argument named `request` (`id`, `parameters`, `inputs`, `outputs`); load models in `init_function`.
+Encode the script into one line: `base64 < guard.py | tr -d '\n'`.
 
-### Step 2: Create the `kind: guardrail` (or `kind: openinference`) Function
+### 2. Create the Function
+
 ```yaml
 kind: guardrail
-name: prompt-guard-service
-project: <project>
-metadata:
-  description: "Prompt injection and safety guardrail service"
+name: prompt-guard
 spec:
-  processing_mode: preprocessor      # required: preprocessor, postprocessor or wrapprocessor
-  python_version: PYTHON3_12         # default images exist for PYTHON3_10 to PYTHON3_13
+  processing_mode: preprocessor
+  python_version: PYTHON3_12
   source:
     lang: python
     handler: validate_prompt
-    base64: "<BASE64_ENCODED_SCRIPT>"
-```
-An `openinference` function instead requires `model_name` and the tensors it serves (`inputs`, and always `outputs`); its handler is called with an argument named `request` (`id`, `parameters`, `inputs`, `outputs`):
-```yaml
-kind: openinference
-name: iris-classifier
-project: <project>
-spec:
-  python_version: PYTHON3_12
-  model_name: iris
-  source:
-    lang: python
-    handler: serve
-    init_function: init
-    base64: "<BASE64_ENCODED_SCRIPT>"
-  inputs:
-    - {name: features, datatype: FP32, shape: [1, 4]}
-  outputs:
-    - {name: label, datatype: INT64, shape: [1]}
-```
-Apply via `dhcli`:
-```bash
-dhcli create functions -p <project> -f guardrail-fn.yaml
+    base64: "<base64>"
 ```
 
-### Step 3: Launch the Service (`guardrail+serve` or `openinference+serve`)
-Create `serve-run.yaml`. The ports are fixed by the runtime (guardrail 5051; openinference 8080 REST, 9000 gRPC); `service_name` adds a stable alias service, `<function>-<service_name>`, and `init_parameters` go to `init_function`:
+An `openinference` function also needs `model_name` and the tensors it serves (`inputs`, and always `outputs`).
+
+- **MCP**: `describe` the kind, then `create` the function.
+- **dhcli**: add `project: <project>`, then `dhcli create functions -p <project> -f function.yaml`.
+
+An optional `guardrail+build` (or `openinference+build`) run builds an image with `requirements`; when `COMPLETED`, Core writes it into `spec.image`.
+
+### 3. Deploy the Service
+
+Ports are fixed by the runtime (guardrail 5051; openinference 8080 REST, 9000 gRPC). `service_name` adds a stable service, `<function>-<service_name>`:
+
 ```yaml
 spec:
-  replicas: 1
-  service_type: ClusterIP
   service_name: guard
   resources:
     cpu: "1"
     mem: "2Gi"
 ```
-Execute via `dhcli` (Core starts the run on create). An optional `guardrail+build` / `openinference+build` run first builds an image with `requirements`; when it is `COMPLETED`, Core writes it into the function's `spec.image`:
-```bash
-dhcli run guardrail+serve -p <project> -n prompt-guard-service -f serve-run.yaml
+
+- **MCP**: `create` a run of kind `guardrail+serve:run` (or `openinference+serve:run`) with `spec.task: guardrail+serve` (or `openinference+serve`), `spec.function: guardrail://<project>/prompt-guard:<function-id>` and the spec above.
+- **dhcli**: `dhcli run guardrail+serve -p <project> -n prompt-guard -f serve-run.yaml`; it sets `spec.function` and `spec.task` itself.
+
+Wait until the run is `RUNNING`, and note the service (`<service>.<namespace>:5051`) from `status.service` or `dhcli services -p <project>`.
+
+### 4. Attach the Guardrail to the Model
+
+The serving run of the model must carry an `envoygw` extension listing the guardrail services **when it is created**: an extension added to a run that is already `RUNNING` is not read. Create a new serving run with it:
+
+```yaml
+extensions:
+  - kind: envoygw
+    spec:
+      guardrails:
+        - prompt-guard-guard.<namespace>:5051
 ```
 
-### Step 4: Verification & Testing
-1. Poll run state until `RUNNING`:
-   ```bash
-   dhcli get runs <run-id> -p <project> -o json | jq '{state:.status.state,service:.status.service}'
-   ```
-2. Retrieve internal cluster service URL (`<service>.<namespace>:5051` for a guardrail; `status.inference_v2` holds the inference URLs of an openinference run):
-   ```bash
-   dhcli services -p <project> -o json
-   ```
-3. **Guardrail**: attach it to a serving run (e.g. a `vllmserve-text+serve:run`). The serving run must carry an extension of kind `envoygw` whose `spec.guardrails` lists the guardrail service URLs when it reaches `RUNNING`; Core then registers the service on the gateway, adds each guardrail as an external processor and writes `status.gatewayInfo`. Test by calling the model through the gateway; read the guardrail's own errors in its main container log (`dhcli log <run-id> -p <project> -c <container>`).
-   Put the extension in the run file (`llm-run.yaml`), so that Core stores it with the run: an extension created on a run that already reached `RUNNING` is not read.
-   ```yaml
-   extensions:
-     - kind: envoygw
-       spec:
-         guardrails:
-           - prompt-guard-service-guard.<namespace>:5051
-   ```
-   ```bash
-   dhcli run vllmserve-text+serve -p <project> -n <llm-function> -f llm-run.yaml
-   ```
-4. **OpenInference**: test locally via port-forward tunnel (the local root is the service root):
-   ```bash
-   dhcli port-forward -p <project> -f iris-classifier -l 8080 &
-   curl -X POST http://localhost:8080/v2/models/iris/infer -H "Content-Type: application/json" \
-     -d '{"inputs": [{"name": "features", "shape": [1, 4], "datatype": "FP32", "data": [5.1, 3.5, 1.4, 0.2]}]}'
-   ```
+(MCP: the same `extensions` in the run object; dhcli: in the run file of `dhcli run`.) Core registers the service on the gateway and writes `status.gatewayInfo`. Test by calling the model through the gateway; the guardrail's errors are in its own main container log.
+
+### 5. Test an OpenInference Service
+
+```bash
+dhcli port-forward -p <project> -f iris-classifier -l 8080 &
+curl -X POST http://localhost:8080/v2/models/iris/infer -H "Content-Type: application/json" \
+  -d '{"inputs": [{"name": "features", "shape": [1, 4], "datatype": "FP32", "data": [5.1, 3.5, 1.4, 0.2]}]}'
+```

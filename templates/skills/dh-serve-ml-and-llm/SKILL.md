@@ -1,141 +1,85 @@
 ---
 name: dh-serve-ml-and-llm
-description: Deploy machine learning models (sklearnserve, mlflowserve) and generative LLM, embedding and speech models on vLLM (vllmserve-text, vllmserve-pooling, vllmserve-speech) as Kubernetes endpoints via dhcli.
+description: Serve models on DigitalHub as inference endpoints - scikit-learn and MLflow models (sklearnserve, mlflowserve, Open Inference Protocol v2) and LLM, embedding and speech models on vLLM (vllmserve-text, vllmserve-pooling, vllmserve-speech, OpenAI-compatible) - and test them.
 ---
 
-# Skill: Serving Machine Learning Models & Large Language Models
+# Skill: Serving ML Models & LLMs
 
-Use this procedural workflow whenever deploying trained Classical ML models (`sklearn`, `mlflow`) as Open Inference Protocol v2 services (MLServer) or deploying Generative AI and Hugging Face models (LLMs, embedding models, speech-to-text) via vLLM.
+Use this skill when deploying a trained `sklearn` or `mlflow` model as an Open Inference Protocol v2 service (MLServer), or a Hugging Face LLM, embedding or speech-to-text model on vLLM.
 
-> **Core MCP server first.** If Core's MCP server is connected (section 0 of `AGENTS.md`), first search its documentation with `docs_search` and read it with `docs_get`: it is up to date with the connected Core, while this skill is a local copy and may be older, so where they differ follow the documentation (and `describe` over both), and use it instead of the knowledge links below. Then do the platform operations of this workflow with its tools (`describe`, `list`, `get`, `create`, `update`, `delete`, `perform`) instead of the `dhcli` commands shown here. Keep `dhcli` for environment setup and login, file uploads and downloads, secret values, and service access (`services`, `port-forward`, `proxy`).
+> **Tools and docs.** Each step names the Core MCP tool to use when its server is connected, then the `dhcli` command to use otherwise (section 0 of `AGENTS.md`); service access (`services`, `port-forward`) is `dhcli` only. Field details (function spec fields, vLLM arguments, GPU and CPU sizing, endpoints) are not repeated here: read them in the documentation of the connected Core (`docs_search` with the terms below, then `docs_get`) or, without the MCP server, in the knowledge pages below, and check each object against `describe` (or `dhcli schema`) before creating it. Where the documentation differs from this skill, follow the documentation.
 
-## Reference Knowledge (Pinned to Platform Version)
-- **Serving Runtimes Overview**: [runtimes/index.md](<%DOCS%>/knowledge/runtimes/index.md)
-- **vLLM Serving Runtime (`vllmserve-*`)**: [vllmserve.md](<%DOCS%>/knowledge/runtimes/vllmserve.md)
-- **Classical Model Serving**: [sklearnserve.md](<%DOCS%>/knowledge/runtimes/sklearnserve.md), [mlflowserve.md](<%DOCS%>/knowledge/runtimes/mlflowserve.md); [huggingfaceserve.md](<%DOCS%>/knowledge/runtimes/huggingfaceserve.md) (deprecated, scheduled for removal: only for existing deployments)
-- **Model Entity Specification**: [model.md](<%DOCS%>/knowledge/entities/model.md)
+## Documentation
 
----
+- **Search terms**: `sklearnserve`, `mlflowserve`, `vllmserve`, `huggingface model`, `profiles`.
+- **Knowledge**: [runtimes/index.md](<%DOCS%>/knowledge/runtimes/index.md), [vllmserve.md](<%DOCS%>/knowledge/runtimes/vllmserve.md), [sklearnserve.md](<%DOCS%>/knowledge/runtimes/sklearnserve.md), [mlflowserve.md](<%DOCS%>/knowledge/runtimes/mlflowserve.md), [model.md](<%DOCS%>/knowledge/entities/model.md)
 
-## 1. Pre-Flight Checklist
-- [ ] Target `<project>` exists (`dhcli get projects <project> -o json`).
-- [ ] Model entity is registered in the project (`dhcli get models -p <project> -n <model-name> -o json`).
-- [ ] Function name uses lowercase letters, digits and hyphens.
+## Before You Start
 
----
+- [ ] The project exists; function names use lowercase letters, digits and hyphens.
+- [ ] Pick the function kind. `huggingfaceserve` is deprecated and scheduled for removal, `kubeai-*` is deprecated: serve new models with `vllmserve-*`.
 
-## 2. Step-by-Step Procedure
+| Model | Function kind | API |
+| :--- | :--- | :--- |
+| `sklearn` model | `sklearnserve` | Open Inference v2: `/v2/models/<model_name>/infer` |
+| `mlflow` model | `mlflowserve` (optional `mlflowserve+build` for its dependencies) | Open Inference v2 |
+| Chat, text generation | `vllmserve-text` | OpenAI: `/v1/chat/completions`, `/v1/completions` |
+| Embeddings, reranking, scoring | `vllmserve-pooling` | OpenAI: `/v1/embeddings` |
+| Speech-to-text | `vllmserve-speech` | OpenAI: `/v1/audio/transcriptions` |
 
-### Track A: Serving Classical ML Models (`sklearnserve`, `mlflowserve`)
+## Procedure
 
-> `huggingfaceserve` is deprecated and scheduled for removal: serve `huggingface` models with `vllmserve-*` (Track B). `kubeai-*` is deprecated too: do not use it for new models.
+### 1. Register the Model
 
-1. **Create the Serving Function (`function.yaml`)**: `spec.path` names the model: the key of a `sklearn` model (or a `.pkl`/`.joblib` URL) for `sklearnserve`, the key of an `mlflow` model (or a folder or `.zip` URL, with a `requirements.txt`) for `mlflowserve`. `model_name` (default `model`) is the name in the inference URLs.
-   ```yaml
-   kind: sklearnserve
-   name: fraud-detector-api
-   project: <project>
-   metadata:
-     description: "Scikit-Learn fraud inference service"
-   spec:
-     model_name: fraud-rf
-     path: "store://<project>/model/sklearn/fraud-rf:<uuid>"
-   ```
-   ```bash
-   dhcli create functions -p <project> -f function.yaml
-   ```
+- **sklearn, mlflow**: upload or register it (see `dh-data-and-storage`) and note its key, `store://<project>/model/<kind>/<name>:<id>`.
+- **Hugging Face (vLLM)**: the function takes the key of a model entity, never a Hub id: register a `huggingface` model with `spec.path: "hf://<org>/<model>"` (MCP `create`; `dhcli create models -p <project> -f model.yaml`), then `get` its key.
 
-2. **Deploy the Inference Service (`<runtime>+serve`)**:
-   ```yaml
-   # serve-run.yaml
-   spec:
-     replicas: 1
-     resources:
-       cpu: "1"
-       mem: "2Gi"
-   ```
-   ```bash
-   dhcli run sklearnserve+serve -p <project> -n fraud-detector-api -f serve-run.yaml
-   ```
-   For `mlflowserve`, an optional `mlflowserve+build` run first builds an image with the model's dependencies; when it is `COMPLETED`, Core writes it into the function's `spec.image`.
+### 2. Create the Serving Function
 
-3. **Verify & Query V2 OpenInference Endpoint**:
-   Once `status.state` is `RUNNING`, `status.inference_v2` holds the inference URLs (`<url>/v2/models/<model_name>/infer`). Port-forward (the local root is the service root) and send a V2 inference request:
-   ```bash
-   dhcli port-forward -p <project> -f fraud-detector-api -l 8080 &
-   ```
-   ```bash
-   curl -X POST http://localhost:8080/v2/models/fraud-rf/infer \
-     -H "Content-Type: application/json" \
-     -d '{"inputs": [{"name": "input-0", "shape": [1, 4], "datatype": "FP32", "data": [5.1, 3.5, 1.4, 0.2]}]}'
-   ```
+```yaml
+kind: sklearnserve                # or mlflowserve
+name: fraud-detector-api
+spec:
+  model_name: fraud-rf            # the name in the inference URLs (default: model)
+  path: "store://<project>/model/sklearn/fraud-rf:<id>"
+```
 
----
+```yaml
+kind: vllmserve-text              # or vllmserve-pooling, vllmserve-speech
+name: llm
+spec:
+  model_name: qwen                # the "model" of OpenAI requests
+  url: "store://<project>/model/huggingface/<name>:<id>"
+```
 
-### Track B: Serving LLMs, Embeddings & Speech Models on vLLM (`vllmserve-text`, `vllmserve-pooling`, `vllmserve-speech`)
+- **MCP**: `describe` the kind, then `create` the function.
+- **dhcli**: add `project: <project>`, then `dhcli create functions -p <project> -f function.yaml`.
 
-| Use case | Function kind | Task | OpenAI-compatible API |
-| :--- | :--- | :--- | :--- |
-| Chat / text generation | `vllmserve-text` | `vllmserve-text+serve` | `/v1/chat/completions`, `/v1/completions` |
-| Embeddings, reranking, scoring | `vllmserve-pooling` | `vllmserve-pooling+serve` | `/v1/embeddings` |
-| Speech-to-text | `vllmserve-speech` | `vllmserve-speech+serve` | `/v1/audio/transcriptions`, `/v1/audio/translations` |
+### 3. Deploy the Service
 
-1. **Register the Model in the Project (`kind: huggingface`)**:
-   The serving function references a model **entity** of the project by its store key: plain Hub ids (`hf://...`) are refused in the function. Register the model once with an `hf://` path:
-   ```yaml
-   # model.yaml
-   kind: huggingface
-   name: qwen2-5-1-5b-instruct
-   project: <project>
-   spec:
-     path: "hf://Qwen/Qwen2.5-1.5B-Instruct"
-   ```
-   ```bash
-   dhcli create models -p <project> -f model.yaml
-   dhcli get models -p <project> -n qwen2-5-1-5b-instruct -o json | jq -r '.key'
-   # store://<project>/model/huggingface/qwen2-5-1-5b-instruct:<uuid>
-   ```
-   _(Notebook equivalent: `model = project.register_huggingface(name=..., source="hf://...")`, then use `model.key`.)_
+```yaml
+spec:
+  profile: "<gpu-profile>"        # vLLM: a GPU profile of the cluster, or resources.gpu
+  args:
+    - "--max-model-len=8192"      # vLLM flags; never --model, --host, --port, --served-model-name
+```
 
-2. **Create the vLLM Function with the Model Key (`function.yaml`)**:
-   `model_name` is the name clients pass as `"model"` in OpenAI requests (without it, vLLM serves the model under the model entity's name).
-   ```yaml
-   kind: vllmserve-text          # or vllmserve-pooling / vllmserve-speech
-   name: llm
-   project: <project>
-   spec:
-     model_name: qwen
-     url: "store://<project>/model/huggingface/qwen2-5-1-5b-instruct:<uuid>"
-   ```
-   ```bash
-   dhcli create functions -p <project> -f function.yaml
-   ```
+Gated models (Llama, Gemma) also need `secrets: [HF_TOKEN]` (see `dh-secure-and-configure-secrets`); open models need no token. sklearn and mlflow services need only `resources`.
 
-3. **Deploy the Service (`serve-run.yaml`)**:
-   ```yaml
-   spec:
-     profile: "<gpu-profile>"     # a GPU profile defined on the cluster; or set resources.gpu
-     args:
-       - "--max-model-len=8192"   # extra vLLM flags; never --model, --host, --port, --served-model-name
-   ```
-   ```bash
-   dhcli run vllmserve-text+serve -p <project> -n llm -f serve-run.yaml
-   ```
-   - **Gated models only** (e.g. Llama, Gemma): add `secrets: [HF_TOKEN]` to the run after creating the secret (see `dh-secure-and-configure-secrets`). Open models (e.g. Qwen, BGE) need no token.
-   - **Sizing**: pick a model whose fp16 weights fit the GPU memory with room for the KV cache, and cap `--max-model-len` accordingly.
-   - **CPU runs**: without a `resources.gpu` greater than 0, Core uses the CPU variant of the vLLM image and sizes the KV cache from `resources.mem`; small (e.g. embedding) models may run this way. If the CPU image does not support the model, request a GPU.
+- **MCP**: `create` a run of kind `<function-kind>+serve:run` with `spec.task: <function-kind>+serve`, `spec.function: <function-kind>://<project>/<function-name>:<function-id>` and the spec above.
+- **dhcli**: `dhcli run <function-kind>+serve -p <project> -n <function-name> -f serve-run.yaml`; it sets `spec.function` and `spec.task` itself.
 
-4. **Wait for the Model to Load & Verify the OpenAI-Compatible Endpoint**:
-   The run turns `RUNNING` when the container starts; the model is ready only once it is listed by `/v1/models` (download and loading can take minutes).
-   ```bash
-   dhcli services -p <project>                       # service url: <host>:<port>
-   dhcli port-forward -p <project> -f llm -l 8000 &
-   curl http://localhost:8000/v1/models
-   curl http://localhost:8000/v1/chat/completions \
-     -H "Content-Type: application/json" \
-     -d '{"model": "qwen", "messages": [{"role": "user", "content": "Hello!"}]}'
-   # vllmserve-pooling:
-   curl http://localhost:8000/v1/embeddings -H "Content-Type: application/json" \
-     -d '{"model": "<model_name>", "input": ["Hello!"]}'
-   ```
-   In-cluster clients (other runs, workspaces) call `http://<status.openai.baseUrl>` (`<service-host>:8000/v1`) directly; the reported service url has no scheme. Stop the service with `dhcli stop <run-id> -p <project>`; a stopped run is not resumed: create a new run.
+### 4. Wait and Test
+
+The run is `RUNNING` when its container starts; a vLLM model is ready only once `/v1/models` lists it (downloading and loading take minutes). `status.inference_v2` (MLServer) or `status.openai` (vLLM) hold the endpoints. Test from the workstation (`dhcli` only; the local root is the service root):
+
+```bash
+dhcli port-forward -p <project> -f <function-name> -l 8000 &
+curl http://localhost:8000/v1/models
+curl http://localhost:8000/v1/chat/completions -H "Content-Type: application/json" \
+  -d '{"model": "qwen", "messages": [{"role": "user", "content": "Hello!"}]}'
+curl -X POST http://localhost:8000/v2/models/fraud-rf/infer -H "Content-Type: application/json" \
+  -d '{"inputs": [{"name": "input-0", "shape": [1, 4], "datatype": "FP32", "data": [5.1, 3.5, 1.4, 0.2]}]}'
+```
+
+In-cluster clients call the service URL directly (it has no scheme: add `http://`). Stop the service with `perform` stop (`dhcli stop <run-id> -p <project>`); a stopped run is not resumed: create a new run.

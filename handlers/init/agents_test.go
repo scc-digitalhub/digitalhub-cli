@@ -8,8 +8,42 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
+
+	"dhcli/templates"
 )
+
+// Every skill goes to both skill directories; only the installed skills under .claude/skills are
+// ignored, so the user's own Claude Code skills stay tracked.
+func TestAgentWorkspaceSkills(t *testing.T) {
+	files, err := templates.Render("https://docs.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files[".agents/skills/dh-troubleshoot-run/SKILL.md"] == "" ||
+		files[".agents/skills/dh-troubleshoot-run/SKILL.md"] != files[".claude/skills/dh-troubleshoot-run/SKILL.md"] {
+		t.Fatal("skill not rendered identically into .agents/skills and .claude/skills")
+	}
+	paths := (&agentWorkspace{files: files}).ignorePaths()
+	if !reflect.DeepEqual(paths[:3], []string{"AGENTS.md", "CLAUDE.md", ".agents/skills"}) {
+		t.Fatalf("ignore paths start with %v", paths[:3])
+	}
+	skills := 0
+	for path := range files {
+		if strings.HasPrefix(path, ".agents/skills/") && strings.HasSuffix(path, "/SKILL.md") {
+			skills++
+		}
+	}
+	for _, path := range paths[3:] {
+		if !strings.HasPrefix(path, ".claude/skills/dh-") || strings.Count(path, "/") != 2 {
+			t.Fatalf("unexpected ignore path %q", path)
+		}
+	}
+	if len(paths[3:]) != skills {
+		t.Fatalf("%d .claude/skills ignore paths for %d skills", len(paths[3:]), skills)
+	}
+}
 
 func TestDocsBranches(t *testing.T) {
 	cases := map[string][]string{

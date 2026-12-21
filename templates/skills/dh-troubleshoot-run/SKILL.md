@@ -1,87 +1,58 @@
 ---
 name: dh-troubleshoot-run
-description: Diagnose and fix failed DigitalHub Runs (ERROR state), YAML schema validation errors, image build failures (Kaniko or BuildKit), requirements install failures, Python handler exceptions, unreachable services, and Kubernetes pod crashes using dhcli.
+description: Diagnose and fix DigitalHub runs that failed (ERROR) or are stuck - rejected specs, image build failures, requirements installs that fail, Python handler exceptions, out-of-memory kills, pending pods and unreachable services - from the run status and per-container logs, then create a new run.
 ---
 
-# Skill: Troubleshooting Failed Runs & CLI Errors
+# Skill: Troubleshooting Runs
 
-Use this procedural workflow whenever a `dhcli` command returns an error or a DigitalHub Run (`python+job:run`, `python+build:run`, `hera+pipeline:run`, `*+serve:run`) enters `status.state: ERROR` or gets stuck in `READY`/`RUNNING`.
+Use this skill when a run (`python+job:run`, `python+build:run`, `hera+pipeline:run`, `*+serve:run`, ...) is in `ERROR`, is stuck in `READY` or `RUNNING`, or an operation is rejected.
 
-> **Core MCP server first.** If Core's MCP server is connected (section 0 of `AGENTS.md`), first search its documentation with `docs_search` and read it with `docs_get`: it is up to date with the connected Core, while this skill is a local copy and may be older, so where they differ follow the documentation (and `describe` over both), and use it instead of the knowledge links below. Then do the platform operations of this workflow with its tools (`describe`, `list`, `get`, `create`, `update`, `delete`, `perform`) instead of the `dhcli` commands shown here. Keep `dhcli` for environment setup and login, file uploads and downloads, secret values, and service access (`services`, `port-forward`, `proxy`).
+> **Tools and docs.** Each step names the Core MCP tool to use when its server is connected, then the `dhcli` command to use otherwise (section 0 of `AGENTS.md`); service access (`port-forward`) is `dhcli` only. Search the documentation of the connected Core for the error message (`docs_search`, then `docs_get`) or, without the MCP server, read the knowledge pages below. Where the documentation differs from this skill, follow the documentation.
 
-## Reference Knowledge (Pinned to Platform Version)
-- **Diagnostic & Troubleshooting Runbook**: [troubleshooting.md](<%DOCS%>/knowledge/management/troubleshooting.md)
-- **Run Entity & State Machine**: [run.md](<%DOCS%>/knowledge/entities/run.md)
-- **Kubernetes Compute, Memory & Volumes**: [kubernetes-resources.md](<%DOCS%>/knowledge/management/kubernetes-resources.md)
+## Documentation
 
----
+- **Search terms**: the error message, `troubleshooting`, `run states`, `resources`, `profiles`.
+- **Knowledge**: [troubleshooting.md](<%DOCS%>/knowledge/management/troubleshooting.md), [run.md](<%DOCS%>/knowledge/entities/run.md), [kubernetes-resources.md](<%DOCS%>/knowledge/management/kubernetes-resources.md)
 
-## 1. Systematic 3-Step Triage Protocol
+## Rules
 
-Whenever a Run fails or stalls. A run in `ERROR` was moved there by Core's own processing, never by a user action: it can only be deleted. Work from it to find the cause, then create a new run; do not try to restart or resume it.
+- `ERROR` is set by Core's own processing, never by a user: the run can only be deleted. A `STOPPED` run is not resumed. Find the cause, fix it, and create a **new** run.
+- Never follow logs (`dhcli log -f`, `dhcli metrics -f`) in an automated tool call: it blocks.
 
-### Step 1: Inspect the Run Status (Exclude `.status.k8s` to Avoid Truncation)
+## Procedure
+
+### 1. Read the Status
+
+`get` the run (`dhcli get runs <run-id> -p <project> -o json | jq 'del(.status.k8s)'`). Read `status.message` first: it holds the error of the failed step; for a container that ended with an error, the exit code, the reason (e.g. `OOMKilled`) and the last lines of its log. Then place the failure:
+
+- **Rejected before a pod existed**: the spec, task or a reference is wrong. Check the spec against `describe` (or `dhcli schema run <run-kind>`), and that the function or workflow version and the `spec.inputs` are `READY` (the latest version is not necessarily `READY`).
+- **Stuck in `READY`, or failed at startup** (`ImagePullBackOff`, `OOMKilled`, pending): resources or image. The `resource-metrics` view (`dhcli get runs <run-id> -p <project> --resource-metrics`) shows the CPU and memory it used.
+- **The container ran and exited non-zero**: the code, the build or the requirements: read the logs.
+
+### 2. Read the Logs, One Container at a Time
+
+`get` with the `logs` view, or:
+
 ```bash
-dhcli get runs <run-id> -p <project> -o json | jq 'del(.status.k8s)'
-```
-Read `status.message` first: Core writes there the error of the failed step; for a container that terminated with an error it holds `Container error:` with the exit code, the reason (e.g. `OOMKilled`) and the last lines of its log. Then identify the failure phase:
-- Failed immediately before pod creation → **Schema / Task / Entity Reference Error**. Check the spec against Core's schema of its kind: `dhcli schema function <function-kind>`, `dhcli schema run <run-kind>` (e.g. `python+job:run`). Also check `status.state` of the function or workflow version and of the `spec.inputs`: the latest version is not necessarily `READY`.
-- Stuck in `READY` or failed during startup (`ImagePullBackOff`, `OOMKilled`) → **K8s Resource / Image Error**. `dhcli get runs <run-id> -p <project> --resource-metrics` shows the CPU and memory it used.
-- Container ran and exited non-zero → **Application / Python Handler / Build Error**.
-
-### Step 2: Retrieve Container Logs
-`dhcli log` reads the logs Core collected for the run, **one container at a time** (never pass `-f` in an automated tool call):
-```bash
-dhcli log <run-id> -p <project>
-# stderr: <n> containers: init-container-<run-id>, <main-container>; printing <name>, use -c to choose
+dhcli log <run-id> -p <project>                      # stderr lists the containers
 dhcli log <run-id> -p <project> -c <main-container>
 ```
-- Without `-c`, the first container is printed: usually the **init container** (source download, `Copied ... -> /shared/...`), not your code. Always check stderr for the container list and re-run with `-c`.
-- `run <id> has no logs yet`, or `has no log for container "<name>"` (followed by the containers that have one), means Core has **no log entry** for that container yet: it has not written any output (or the output was not flushed), not necessarily that it is missing. Logs stay with the run after its Kubernetes resources are removed.
-- **Python/Gradio processes often produce no logs at all** because stdout is block-buffered and never reaches the log collector. Add `PYTHONUNBUFFERED=1` to `spec.envs` (or run `python -u`) for jobs and services. Empty logs alone are not evidence of a crash: check readiness and restart counts in `.status.k8s` and probe the service with `dhcli port-forward`.
 
----
+The first container is usually the init container (source download), not your code. "No logs yet" or "no log for container" means the container has written nothing (or nothing flushed), not that it is missing. Python processes often log nothing because stdout is buffered: add `PYTHONUNBUFFERED=1` to `spec.envs`. Empty logs alone do not mean a crash: check restarts and readiness in `status.k8s` and probe the service.
 
-## 2. Match Symptom to Root Cause & Apply Fix
+### 3. Fix the Cause
 
-### Case A: Python Handler Exception (`ModuleNotFoundError`, `TypeError`, `KeyError`)
-1. **`ModuleNotFoundError: No module named '<pkg>'`**:
-   - Inspect the function: `dhcli get functions -p <project> -n <fn-name> -o yaml`
-   - Add `<pkg>` to `spec.requirements`, create a new function version (same name), and create a new run. Requirements are pip-installed when the container starts (Core's default), so no build is needed; run `python+build` only if you want a prebuilt image.
-   - Transitive "optional" dependencies are a common cause, e.g. SQLAlchemy async engines (used by `langchain_postgres`) need `greenlet`, which recent SQLAlchemy releases no longer install automatically.
-2. **Handler Code Bug Fix (FAST-RETRY via Image Reuse)**:
-   - When only fixing Python handler code (and `spec.requirements` did not change):
-   - Retrieve the image a completed `python+build` run wrote into `spec.image`:
-     ```bash
-     dhcli get functions -p <project> -n <fn-name> -o json | jq -r '.spec.image'
-     ```
-   - Base64-encode the corrected handler (`base64 < handler.py | tr -d '\n'`), copy `spec.image: "<built-image-tag>"` into your new `function.yaml`, register the new function version, and run `python+job` again **immediately without waiting for another build**!
-3. **`TypeError: unexpected keyword argument`**:
-   - Align the keys in `run.yaml`'s `spec.inputs` and `spec.parameters` with the argument names of `def handler(...):`.
+| Symptom | Fix |
+| :--- | :--- |
+| `ModuleNotFoundError` | Add the package to `spec.requirements` in a new function version (same name); optional transitive dependencies are common causes (e.g. SQLAlchemy async engines need `greenlet`). No build is needed: requirements install at startup. |
+| Code bug, requirements unchanged | New function version with the fixed code and, if a `python+build` run of an earlier version is `COMPLETED`, that version's `spec.image`, so no install or build is needed. |
+| `TypeError: unexpected keyword argument` | Make the keys of the run's `spec.inputs` and `spec.parameters` match the handler's arguments. |
+| Build run in `ERROR` | The failed step is in the build logs. Fix the requirements (new function version), or add OS packages with the build run's `spec.instructions`: shell commands for `python+build`, Dockerfile instructions for `container+build` (search the documentation for their format). |
+| `Error installing requirements` with `ReadTimeoutError` | A network problem, not a dependency problem: set `PIP_DEFAULT_TIMEOUT: "180"` and `PIP_RETRIES: "10"` in `spec.envs`, or build the image once with `python+build`. |
+| `OOMKilled` (exit code 137) | Raise `spec.resources.mem` or pick a larger profile. |
+| Pending for GPU or memory | Lower `spec.resources` or choose another `spec.profile` (profiles: `<DHCORE_ENDPOINT>/.well-known/k8s-profiles`; an unknown one fails with `Template <profile> not found`). |
+| Service `RUNNING` but unreachable (`503`, refused) | `target_port` must be the port the process listens on, bound to `0.0.0.0` (Gradio `7860`, Streamlit `8501`; fixed ports: python 8080, vLLM 8000). Probe with `dhcli port-forward <run-id> -p <project> -l 18000` and `curl -i http://localhost:18000/`. A vLLM model is ready only once `/v1/models` lists it. |
 
-### Case B: Image Build Failure (`python+build:run`, `container+build:run` → `ERROR`)
-1. Inspect the build logs with `dhcli log <run-id> -p <project> -c <container>` (see Step 2 for picking the container): the failed step of the build is there.
-2. Fix invalid package versions in `spec.requirements` (in a new function version) or pass OS-level commands in the build `run.yaml` under `spec.instructions`. For `python+build`, each entry is a shell command without `RUN` (`["apt-get update && apt-get install -y gcc libpq-dev"]`), run as root; for `container+build`, each entry is a full Dockerfile instruction (`["RUN apt-get update && apt-get install -y gcc"]`).
+### 4. Create a New Run and Verify
 
-### Case B2: Requirements Install Fails at Pod Start (`pip ... ReadTimeoutError`)
-`Init failed: Error installing requirements` with `ReadTimeoutError: HTTPSConnectionPool(host='files.pythonhosted.org' ...)` stalling on a larger wheel is a network/proxy problem, not a dependency problem (changing `python_version` does not help).
-1. Retry with longer pip timeouts in `spec.envs`: `PIP_DEFAULT_TIMEOUT: "180"`, `PIP_RETRIES: "10"`.
-2. If it keeps failing, build the image once (`python+build`): when the build is `COMPLETED`, Core writes it into `spec.image` and later runs no longer install at startup.
-
-### Case C: Kubernetes `OOMKilled` (Exit Code 137) or Resource Starvation
-1. If `OOMKilled`: the memory limit is `resources.mem` times the platform's toleration (default `1.1`) unless a profile sets it. Increase `spec.resources.mem` (e.g., `"8Gi"`) in `run.yaml` or pick a larger profile; for PyTorch, HuggingFace, or vLLM, an `empty_dir` volume at `/dev/shm` may help (its medium is set by the platform, not the spec).
-2. If stuck in `PENDING` waiting for GPU/Memory: Lower `spec.resources` or choose another `spec.profile` (profiles are listed at `<DHCORE_ENDPOINT>/.well-known/k8s-profiles`; an unknown one fails with `Template <profile> not found`).
-
-### Case D: Service `RUNNING` but Unreachable (`503`, connection refused)
-1. For `container+serve`, compare the run's `service_ports[].target_port` with the port the process actually listens on (e.g. Gradio defaults to `7860`, Streamlit to `8501`). They must match; set the app port explicitly (e.g. `GRADIO_SERVER_PORT`) and bind to `0.0.0.0`. Other runtimes have fixed ports (python 8080, vLLM 8000).
-2. Port-forward and probe: `dhcli port-forward <run-id> -p <project> -l 18000` then `curl -i http://localhost:18000/`.
-3. For model servers (vLLM), `RUNNING` precedes model readiness: wait until `/v1/models` lists the model.
-
----
-
-## 3. Re-Run & Verify Recovery
-Create a new run with `dhcli run` (a run in `ERROR` cannot be retried, and a `STOPPED` run is not resumed) and confirm it reaches `COMPLETED` (for jobs/builds) or `RUNNING` (for services):
-```bash
-dhcli run <kind>+<action> -p <project> -n <fn-name> -f fixed-run.yaml
-dhcli get runs <new-run-id> -p <project> -o json | jq 'del(.status.k8s)'
-```
+Create the run again with the fix (see the skill of its runtime: MCP `create`, or `dhcli run <kind>+<action> -p <project> -n <name> -f run.yaml`) and `get` it until `COMPLETED` (jobs, builds) or `RUNNING` (services).

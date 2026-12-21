@@ -74,10 +74,11 @@ func Run(w io.Writer, o Options) error {
 		paths = append(paths, ".env")
 	}
 	if o.Agent {
-		if err := installAgentWorkspace(o.Overwrite); err != nil {
+		installed, err := installAgentWorkspace(o.Overwrite)
+		if err != nil {
 			return fmt.Errorf("agent templates: %w", err)
 		}
-		paths = append(paths, "AGENTS.md", "CLAUDE.md", ".agents/skills")
+		paths = append(paths, installed...)
 	}
 	if o.Config {
 		if err := writeLocalConfig(keys.IniName, o.Overwrite); err != nil {
