@@ -17,8 +17,8 @@ import (
 type Options struct {
 	// Environment is the registered environment the workspace is for.
 	Environment string
-	// Venv, EnvFile, Agent and Config select the steps; none selected means all.
-	Venv, EnvFile, Agent, Config bool
+	// Venv, EnvFile, Agent, Config and MCP select the steps; none selected means all.
+	Venv, EnvFile, Agent, Config, MCP bool
 	// VenvPath is where the virtual environment goes; .venv by default.
 	VenvPath string
 	// Python is the Python version (major.minor) for a new virtual environment; by default one the
@@ -33,10 +33,12 @@ type Options struct {
 }
 
 // Run performs the selected steps, in order: virtual environment, .env, agent templates, local
-// configuration; then it ignores their outputs in .gitignore. Notices go to w.
+// configuration, MCP client configuration; then it ignores their outputs in .gitignore. Notices go to w.
 func Run(w io.Writer, o Options) error {
-	if !o.Venv && !o.EnvFile && !o.Agent && !o.Config {
-		o.Venv, o.EnvFile, o.Agent, o.Config = true, true, true, true
+	// Without selected steps, the MCP step is skipped when the Core has no MCP server.
+	all := !o.Venv && !o.EnvFile && !o.Agent && !o.Config && !o.MCP
+	if all {
+		o.Venv, o.EnvFile, o.Agent, o.Config, o.MCP = true, true, true, true, true
 	}
 	if !o.Venv && o.VenvPath != "" {
 		return errors.New("a path requires the venv step")
@@ -83,6 +85,16 @@ func Run(w io.Writer, o Options) error {
 		}
 		fmt.Fprintf(w, "Current environment written to %s (owner-only permissions). Keep this file out of version control.\n", keys.IniName)
 		paths = append(paths, keys.IniName)
+	}
+	if o.MCP {
+		written, err := writeMCPConfig(mcpConfigName, o.Environment, o.Overwrite, !all)
+		if err != nil {
+			return fmt.Errorf("%s: %w", mcpConfigName, err)
+		}
+		if written {
+			fmt.Fprintf(w, "MCP server written to %s (owner-only permissions), with the current access token. Keep this file out of version control.\n", mcpConfigName)
+			paths = append(paths, mcpConfigName)
+		}
 	}
 	if o.SkipGitignore {
 		return nil

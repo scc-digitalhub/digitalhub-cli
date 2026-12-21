@@ -131,3 +131,8 @@ or `.env` already exists, pass `dhcli init --env-file --overwrite` to merge and 
    ```bash
    dhcli init --venv ./.venv               # add --overwrite to update an existing venv without the prompt
    ```
+4. _(Optional)_ If the user's agents or IDE should use Core's MCP tools, add Core's MCP server to `.mcp.json` in the current working directory (Core publishes `dhcore_mcp_endpoint` when it has one):
+   ```bash
+   dhcli init --mcp                        # add --overwrite to replace an existing entry, e.g. with a renewed token
+   ```
+   The entry holds the user's access token, which expires; Claude Code renews it through `headersHelper`, other clients need `dhcli init --mcp --overwrite` again. Keep `.mcp.json` out of version control and do not display its contents.

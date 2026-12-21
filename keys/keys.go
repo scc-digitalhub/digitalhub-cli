@@ -18,6 +18,7 @@ const (
 	DhCoreEndpoint              = "dhcore_endpoint"
 	DhCoreApiVersion            = "dhcore_api_version"
 	DhCoreVersion               = "dhcore_version"
+	DhCoreMcpEndpoint           = "dhcore_mcp_endpoint"
 	PythonVersions              = "python_versions"
 	DhCoreAccessToken           = "dhcore_access_token"
 	DhCoreIdToken               = "dhcore_id_token"

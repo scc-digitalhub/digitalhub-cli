@@ -97,6 +97,16 @@ func filterDB(entries map[string]string, format string) map[string]string {
 	return result
 }
 
+// filterMCP turns the Core access token into the Authorization header of an MCP client, in the
+// JSON object a headers helper prints: `dhcli credentials -p mcp -o json`.
+func filterMCP(entries map[string]string, _ string) map[string]string {
+	result := make(map[string]string)
+	if token := entries[keys.DhCoreAccessToken]; token != "" {
+		result["Authorization"] = "Bearer " + token
+	}
+	return result
+}
+
 // wellKnownProviders maps provider names to custom filter+transform functions.
 // Each function receives the full entries map and the output format string.
 // Add new entries here to register additional well-known providers.
@@ -105,6 +115,7 @@ var wellKnownProviders = map[string]func(map[string]string, string) map[string]s
 	"db":     filterDB,
 	"oauth2": filterOAuth2,
 	"oidc":   filterOAuth2,
+	"mcp":    filterMCP,
 }
 
 // applyProviderFilter filters and optionally transforms entries for the given

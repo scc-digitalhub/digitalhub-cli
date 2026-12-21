@@ -152,8 +152,8 @@ serve run of a function (`-f, --function`); the run picked is printed.
 | `remove <environment>` | Remove a registered environment. |
 | `list-env` | List the registered environments. |
 | `config` | Print the environment's configuration, without secrets; `-p, --provider` filters by provider (`dhcore`, `s3`, `trino`, ...). |
-| `credentials` | Print the environment's credentials, renewed when needed; `-p, --provider` filters by provider. **The output contains secrets.** |
-| `init [path]` | Initialize a Python virtual environment (at `path`, default `.venv`), write `.env`, install agent templates and write a local `.dhcore.ini`, in that order. `--venv`, `--env-file`, `--agent` and `--config` select steps; `--python X.Y` picks the Python version of a new venv (by default `python3` when the Core supports it, else the highest version the Core supports: uv downloads it if needed); `--pre` includes pre-release packages; `--overwrite` updates without asking; `--skip-gitignore` leaves `.gitignore` alone. |
+| `credentials` | Print the environment's credentials, renewed when needed; `-p, --provider` filters by provider; `-p s3 -o json` is an AWS `credential_process` result and `-p mcp -o json` the `Authorization` header of an MCP client (`headersHelper`). **The output contains secrets.** |
+| `init [path]` | Initialize a Python virtual environment (at `path`, default `.venv`), write `.env`, install agent templates, write a local `.dhcore.ini` and add the Core MCP server to `.mcp.json`, in that order. `--venv`, `--env-file`, `--agent`, `--config` and `--mcp` select steps; `--python X.Y` picks the Python version of a new venv (by default `python3` when the Core supports it, else the highest version the Core supports: uv downloads it if needed); `--pre` includes pre-release packages; `--overwrite` updates without asking; `--skip-gitignore` leaves `.gitignore` alone. |
 
 Root flags `-v, --verbose` enable verbose output. `--debug` logs each HTTP
 request's method, URL path and response status, without headers, query strings
@@ -223,6 +223,15 @@ Use `dhcli init --config` to write only the currently selected environment to `.
 the current directory. The file may contain credentials, is owner-readable only, and should not be
 committed. An existing `.dhcore.ini` is replaced entirely only with `--overwrite`, removing any
 other environments in that file. `DH_CONFIG`, if set, takes precedence over the local file.
+Use `dhcli init --mcp` to add the Core MCP server to `.mcp.json` in the current directory, the
+workspace MCP configuration read by Claude Code and VS Code. It is written only when the Core
+publishes `dhcore_mcp_endpoint` (without step flags, the step is skipped otherwise). The server is
+named after the Core and carries the current access token as its `Authorization` header; the token
+expires, so the entry also has a `headersHelper`, `dhcli credentials -e <env> -p mcp -o json`, which
+prints a renewed header: Claude Code runs it on each connection and after a 401 or 403. Clients
+without `headersHelper` keep the written token: run `dhcli init --mcp --overwrite` to renew it.
+Other servers in the file are kept; an existing server with the Core's name is replaced only with
+`--overwrite`. The file is owner-readable only and should not be committed.
 As the final step, `init` creates or updates `.gitignore` with the output paths of the selected
 steps. Agent initialization adds `AGENTS.md`, `CLAUDE.md`, and `.agents/skills/`; unrelated paths
 are not added. A venv

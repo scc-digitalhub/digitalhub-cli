@@ -33,6 +33,9 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
 5. **Platform Configuration Is Shared Everywhere**:
    - Core publishes its client configuration at `<DHCORE_ENDPOINT>/.well-known/configuration` (e.g. `dhcore_endpoint`, `dhcore_proxy`, `aws_endpoint_url`). The same values, plus short-lived credentials (S3, database `DB_*`), are available in `dhcli config` / `dhcli credentials`, in the console, and as **upper-case environment variables in every run pod** (e.g. `DHCORE_PROXY`, `DHCORE_ENDPOINT`, `DB_HOST`; runtimes also set `RUN_ID` and `PROJECT_NAME`).
    - Do not copy these values into `spec.envs` or create secrets for them: read them from the environment inside handlers and containers.
+6. **Core MCP Server Token Expires**:
+   - `dhcli init --mcp` adds Core's MCP server to `.mcp.json`, named after the Core, with the user's current access token. That token expires: Claude Code renews it by itself through the server's `headersHelper` (`dhcli credentials -p mcp -o json`); other clients keep the written token.
+   - If that MCP server is disconnected or its tools answer 401 or 403, ask the user to run `dhcli init --mcp --overwrite` (and `dhcli login` first if the CLI asks for it), then to reload the MCP servers. Never copy the token anywhere else.
 
 ---
 
