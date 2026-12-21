@@ -180,7 +180,14 @@ func createVenv(path string, name string, uvExe string, interpreter string) erro
 	var stderr bytes.Buffer
 	var cmd *exec.Cmd
 	if uvExe != "" {
-		// uv uses a matching installed Python, or downloads one for a version request
+		// uv uses a matching installed Python, or downloads one for a version request (X.Y).
+		// An interpreter on PATH goes by its path: uv reads a bare "python3" as any Python 3 and
+		// prefers its own managed ones.
+		if strings.HasPrefix(interpreter, "python") {
+			if resolved, err := exec.LookPath(interpreter); err == nil {
+				interpreter = resolved
+			}
+		}
 		// --seed installs pip inside the venv so downstream pip commands still work
 		cmd = uvCommand(uvExe, "venv", "--seed", "--python", interpreter, "--prompt", name, path)
 	} else {
