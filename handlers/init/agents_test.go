@@ -5,6 +5,7 @@
 package initialize
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -25,7 +26,7 @@ func TestAgentWorkspaceSkills(t *testing.T) {
 		files[".agents/skills/dh-troubleshoot-run/SKILL.md"] != files[".claude/skills/dh-troubleshoot-run/SKILL.md"] {
 		t.Fatal("skill not rendered identically into .agents/skills and .claude/skills")
 	}
-	paths := (&agentWorkspace{files: files}).ignorePaths()
+	paths := (&agentWorkspace{files: files, knowledgeErr: errors.New("offline")}).ignorePaths()
 	if !reflect.DeepEqual(paths[:3], []string{"AGENTS.md", "CLAUDE.md", ".agents/skills"}) {
 		t.Fatalf("ignore paths start with %v", paths[:3])
 	}

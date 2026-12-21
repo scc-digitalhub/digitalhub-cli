@@ -1,96 +1,45 @@
 ---
 name: dh-orchestrate-workflow
-description: Chain DigitalHub functions into pipelines - write a Hera (Argo) DAG in Python (kfp is deprecated), register it as a workflow, build and run it (hera+build, hera+pipeline), and schedule it with cron or lifecycle triggers.
+description: Chains DigitalHub functions into pipelines - writes a Hera (Argo) DAG in Python, registers it as a workflow, builds and runs it (hera+build, then hera+pipeline), follows and fixes its step runs, and schedules it with cron or lifecycle triggers. Use when the user wants a multi-step pipeline, a scheduled run, or runs started by data changes. kfp is deprecated.
 ---
 
-# Skill: Workflow Pipelines & Triggers
+# Skill: Pipelines & Triggers
 
-Use this skill when chaining functions into a pipeline with Hera (Argo Workflows), and creating runs on a schedule (`scheduler` trigger) or on state changes (`lifecycle` trigger). The `kfp` workflow kind is deprecated: write new pipelines with `hera`.
+> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md` section 0). Take fields (the Hera DSL, trigger fields, schedule formats) from `describe` and the documentation, not from memory.
 
-> **Tools and docs.** Each step names the Core MCP tool to use when its server is connected, then the `dhcli` command to use otherwise (section 0 of `AGENTS.md`). Field details (the Hera DSL, trigger fields, schedule formats) are not repeated here: read them in the documentation of the connected Core (`docs_search` with the terms below, then `docs_get`) or, without the MCP server, in the knowledge pages below, and check each object against `describe` (or `dhcli schema`) before creating it. Where the documentation differs from this skill, follow the documentation.
+## Procedure A: Build and Run a Pipeline
+
+Copy this checklist and tick it off:
+
+```
+- [ ] 1. Every step's function works on its own
+- [ ] 2. Pipeline written, encoded
+- [ ] 3. Workflow version created
+- [ ] 4. hera+build COMPLETED (spec.build set)
+- [ ] 5. hera+pipeline run created
+- [ ] 6. Pipeline and step runs checked
+```
+
+1. **Prove each step first.** Every step is a run of a function of the project: run each one alone with sample inputs (see its skill) before chaining them. A pipeline is far harder to debug than a single run.
+2. **Write the pipeline**: a function returning a Hera `Workflow`, whose steps call `digitalhub_runtime_hera.dsl.step` with the function name, the action and its inputs, and pass outputs between steps as parameters. Take the shape from the example in the documentation. Nothing needs installing locally: the build runs it in Core's Hera image. Encode it on one line into `spec.source.base64` (`lang: python`, `handler: <function>`).
+3. **Create the workflow** (`kind: hera`): `describe` (workflow, `hera`), then `create` it (`dhcli create workflows -p <project> -f workflow.yaml`). Note its id. A changed pipeline is a new version, which needs its own build.
+4. **Build it once per version**:
+   - MCP: `create` a run of kind `hera+build:run` with `spec.task: hera+build`, `spec.workflow: hera://<project>/<name>:<workflow-id>`.
+   - dhcli: `dhcli run workflow -p <project> -n <name> -t hera+build`.
+
+   Wait for `COMPLETED` (if it stays `CREATED`, perform the actions `describe` lists: `BUILD`, then `RUN`). Core then writes the compiled workflow into the version's `spec.build`. In `ERROR`, the pipeline code failed: its error is in the build's log; fix it in a new version and build again.
+5. **Run it**, as often as needed, with the pipeline's parameters:
+   - MCP: `create` a run of kind `hera+pipeline:run` with `spec.task: hera+pipeline`, the same `spec.workflow`, and `spec.parameters`.
+   - dhcli: `dhcli run workflow -p <project> -n <name> -t hera+pipeline -f run.yaml`.
+6. **Follow it.** `status.nodes` of the pipeline run lists the Argo nodes; each step is a run of its own with a `step_of` relationship to it (`relationships` view; `dhcli get runs <run-id> -p <project> --relationships`). A failed step stops the pipeline: diagnose the **step run** with `dh-troubleshoot-run`, fix its function (new version), check it alone (step 1), then create a new pipeline run.
+
+## Procedure B: Trigger It
+
+1. Get the workflow version's id from step 3 or 4.
+2. Create the trigger: `kind: scheduler` (`spec.schedule`) or `lifecycle` (the observed `spec.key` and `spec.states`), with `task: hera+pipeline`, `workflow: hera://<project>/<name>:<workflow-id>`, and the run `template` (its parameters). `describe` the kind, then `create` it (`dhcli create trigger -p <project> -f trigger.yaml`). Core starts it on create.
+3. **Prove it fires**: for a schedule, wait for the next tick (or test first with a frequent schedule); for lifecycle, cause the state change. A fired run has a `PRODUCEDBY` relationship to the trigger. A failed fire is only logged and the trigger keeps running: if no run appears, check the template against `describe` of the run kind.
+4. Stop, restart or remove it with `perform` and `delete` (`dhcli stop trigger <id> -p <project>`, `dhcli run trigger <id> -p <project>`, `dhcli delete triggers <id> -p <project> -y`).
 
 ## Documentation
 
-- **Search terms**: `hera`, `workflow pipelines dsl`, `trigger`, `scheduler`, `lifecycle`.
-- **Knowledge**: [hera.md](<%DOCS%>/knowledge/runtimes/hera.md), [workflow-pipelines-dsl.md](<%DOCS%>/knowledge/sdk/workflow-pipelines-dsl.md), [workflow.md](<%DOCS%>/knowledge/entities/workflow.md), [trigger.md](<%DOCS%>/knowledge/entities/trigger.md), [execution-and-runs.md](<%DOCS%>/knowledge/cli/execution-and-runs.md)
-
-## Before You Start
-
-- [ ] The project exists, and so does every function the pipeline calls: each step is a run of one of them.
-- [ ] Nothing needs to be installed locally: the `hera+build` run executes the source in Core's Hera image.
-
-## Procedure
-
-### 1. Write and Encode the Pipeline
-
-```python
-from digitalhub_runtime_hera.dsl import step
-from hera.workflows import Workflow, DAG, Parameter
-
-def pipeline():
-    with Workflow(entrypoint="dag", arguments=[Parameter(name="dataset_key")]) as w:
-        with DAG(name="dag"):
-            s1 = step(name="prep", function="prep-fn",
-                      template={"action": "job", "inputs": {"raw": "{{workflow.parameters.dataset_key}}"}},
-                      outputs=["clean_key"])
-            s2 = step(name="train", function="train-fn",
-                      template={"action": "job", "inputs": {"train_data": "{{inputs.parameters.clean_key}}"}},
-                      inputs={"clean_key": s1.get_parameter("clean_key")})
-            s1 >> s2
-    return w
-```
-
-Encode it into one line: `base64 < pipeline.py | tr -d '\n'`.
-
-### 2. Create the Workflow
-
-```yaml
-kind: hera
-name: training-pipeline
-spec:
-  source:
-    lang: python
-    handler: pipeline
-    base64: "<base64>"
-```
-
-- **MCP**: `describe` (workflow, `hera`), then `create` the workflow.
-- **dhcli**: add `project: <project>`, then `dhcli create workflows -p <project> -f workflow.yaml`.
-
-A changed pipeline is a new version (same name), which needs its own build.
-
-### 3. Build, Then Run
-
-Build once per version: when the `hera+build` run is `COMPLETED`, Core stores the compiled workflow in the version's `spec.build`. Then run `hera+pipeline` as often as needed, with its parameters:
-
-```yaml
-spec:
-  parameters:
-    dataset_key: "store://<project>/dataitem/table/dataset"   # no :<id>: the latest version
-```
-
-- **MCP**: `create` a run of kind `hera+build:run` with `spec.task: hera+build` and `spec.workflow: hera://<project>/training-pipeline:<workflow-id>`; `get` it until `COMPLETED`; then `create` a `hera+pipeline:run` with `spec.task: hera+pipeline`, the same `spec.workflow` and the parameters.
-- **dhcli**: `dhcli run workflow -p <project> -n training-pipeline -t hera+build`, then `dhcli get runs <build-run-id> -p <project> -o json` until `COMPLETED`, then `dhcli run workflow -p <project> -n training-pipeline -t hera+pipeline -f pipeline-run.yaml`.
-
-### 4. Trigger It (Optional)
-
-A trigger names the task, the workflow version and the template of the runs it creates. Core starts it when it is created.
-
-```yaml
-kind: scheduler                  # lifecycle: spec.key and spec.states instead of spec.schedule
-name: nightly-run
-spec:
-  schedule: "0 2 * * *"
-  task: hera+pipeline
-  workflow: hera://<project>/training-pipeline:<workflow-id>
-  template:
-    parameters:
-      dataset_key: "store://<project>/dataitem/table/dataset"
-```
-
-- **MCP**: `describe` the trigger kind, `create` it; `list`, `get`, `delete` it, and stop or run it with `perform` (the actions are in `describe`).
-- **dhcli**: `dhcli create trigger -p <project> -f trigger.yaml`; `dhcli list triggers -p <project>`; `dhcli stop trigger <id> -p <project>`, `dhcli run trigger <id> -p <project>`; `dhcli delete triggers <id> -p <project> -y`.
-
-### 5. Follow the Pipeline
-
-`status.nodes` of the pipeline run lists the Argo nodes; each step is a run of its own, related to the pipeline run by `step_of`. `get` the run with the `relationships` view (`dhcli get runs <run-id> -p <project> --relationships`), and see `dh-troubleshoot-run` for failed steps.
+Search for: `hera`, `workflow pipelines dsl`, `step`, `trigger`, `scheduler`, `lifecycle`. Without the MCP server, grep those words in `.agents/knowledge/`. Pages (in `.agents/knowledge/`, else `<%DOCS%>/knowledge/`): `runtimes/hera.md`, `sdk/workflow-pipelines-dsl.md`, `entities/workflow.md`, `entities/trigger.md`.

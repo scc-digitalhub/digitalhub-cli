@@ -2,8 +2,12 @@
 
 Welcome! This file is the **Single Source of Truth Router** for AI Coding Assistants (Claude Code, GitHub Copilot, Cursor, Windsurf, Codex, Antigravity) and the **DigitalHub Platform Agent (`digitalhub-agent`)**.
 
-- **Versioned Docs Root**: `<%DOCS%>`. `dhcli init --agent` fetches the connected Core's `dhcore_version` from `/.well-known/configuration` and selects the most specific docs branch that has a published knowledge base: the Core patch branch or a lower patch branch (Core `0.16.2` selects `0.16.2`, else `0.16.1`), else the `major.minor` branch (`0.16`). The router and skills come from the CLI repository, or from the copies built into the CLI when they cannot be fetched; platform knowledge is fetched on demand from this root's `knowledge/` folder. Never fall back to `main`, `latest`, or a different release if knowledge is unavailable.
-- **Following Links**: Resolve relative links in a fetched knowledge page against that page's full URL, not the user's filesystem. For example, `../runtimes/sklearnserve.md` in `<%DOCS%>/knowledge/entities/model.md` resolves to `<%DOCS%>/knowledge/runtimes/sklearnserve.md`. Knowledge pages are served as-is and do not contain substitution placeholders.
+- **Versioned Docs Root**: `<%DOCS%>`. `dhcli init --agent` fetches the connected Core's `dhcore_version` from `/.well-known/configuration` and selects the most specific docs branch that has a published knowledge base: the Core patch branch or a lower patch branch (Core `0.16.2` selects `0.16.2`, else `0.16.1`), else the `major.minor` branch (`0.16`). The router and skills come from the CLI repository, or from the copies built into the CLI when they cannot be fetched. `dhcli init --agent` also installs that release's knowledge base in `.agents/knowledge/`: the same pages Core's MCP server serves through `docs_search` and `docs_get`. Never fall back to `main`, `latest`, or a different release if knowledge is unavailable.
+- **Documentation, in This Order**:
+  1. Core's MCP server, when connected: `docs_search`, then `docs_get` (section 0).
+  2. Else the local knowledge base, `.agents/knowledge/`, when installed: search it with your file tools. Every page starts with a frontmatter `description` and `tags`: grep those and the headings for the words of the task, then the text; `index.md` and `llms.txt` list the pages. Read whole sections, not single matching lines. A knowledge link `<%DOCS%>/knowledge/<page>` in this file or a skill is the local file `.agents/knowledge/<page>`.
+  3. Else fetch the pages from `<%DOCS%>/knowledge/`.
+- **Following Links**: Resolve relative links in a fetched knowledge page against that page's full URL, not the user's filesystem; in the local copy, against the page's folder in `.agents/knowledge/`. For example, `../runtimes/sklearnserve.md` in `<%DOCS%>/knowledge/entities/model.md` resolves to `<%DOCS%>/knowledge/runtimes/sklearnserve.md`. Knowledge pages are served as-is and do not contain substitution placeholders.
 - **Core MCP Server First**: When Core's MCP server is connected, its tools take precedence over `dhcli` and over the `dhcli` commands in the skills, and its documentation (`docs_search`, `docs_get`) over the knowledge links below and over the rules and examples written in this file and the skills: see section 0.
 - **Machine-Readable Catalog**: [`<%DOCS%>/knowledge/llms.txt`](<%DOCS%>/knowledge/llms.txt) and [`<%DOCS%>/knowledge/index.md`](<%DOCS%>/knowledge/index.md).
 
@@ -12,7 +16,7 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
 ## 0. Core MCP Server First (Check Before Any Platform Operation)
 
 1. **Is it connected?** `dhcli init --mcp` adds Core's MCP server to `.mcp.json`, named after the Core (e.g. `dev`). Its tools are `describe`, `list`, `get`, `create`, `update`, `delete`, `perform`, `docs_search` and `docs_get`; in Claude Code they are named `mcp__<server>__<tool>`, and may have to be loaded through tool search first.
-2. **Its documentation comes before this file and the skills.** `docs_search` and `docs_get` serve the platform documentation of the connected Core version, kept up to date with it; this file and the skills are local copies written once, and may be older. Before any platform task, and before following a skill, search the documentation with `docs_search` and read the sections with `docs_get`; do not rely on the rules and examples written here or in a skill when the documentation covers them. Where they differ, follow the documentation, and `describe` over both: it gives the exact schemas, actions and states of this deployment. Use the knowledge links of this file only when the server is not connected.
+2. **Its documentation comes before this file and the skills.** `docs_search` and `docs_get` serve the platform documentation of the connected Core version, kept up to date with it; this file and the skills are local copies written once, and may be older. Before any platform task, and before following a skill, search the documentation with `docs_search` and read the sections with `docs_get`; do not rely on the rules and examples written here or in a skill when the documentation covers them. Where they differ, follow the documentation, and `describe` over both: it gives the exact schemas, actions and states of this deployment. When the server is not connected, use the local knowledge base (see "Documentation, in This Order").
 3. **When it is connected, use it for every operation on platform objects**, not `dhcli`, also where a skill shows a `dhcli` command:
 
    | Instead of | Use the MCP tool |
@@ -25,11 +29,11 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
    | `dhcli update` | `update` (metadata, status, extensions) |
    | `dhcli delete` | `delete` |
    | `dhcli stop`, `dhcli resume`, other actions | `perform` |
-   | Fetching the knowledge links in this file and the skills | `docs_search`, then `docs_get` |
+   | Searching `.agents/knowledge/`, fetching the knowledge links | `docs_search`, then `docs_get` |
 
    Follow the server's own instructions, its documentation and `describe` when they differ from this file or a skill. The skills give the outline of a task (what to build and in which order): check each step against the documentation, and carry it out with the tools.
 4. **Keep `dhcli` for what the server does not do**: environment and login (`register`, `login`, `use`, `init`), file transfers (`upload`, `download`), secrets (`dhcli create secret --from-file` or `--value-stdin`: the server never handles secret values), and service access (`services`, `port-forward`, `proxy`).
-5. **When it is not connected**, use `dhcli` as the skills show, and the knowledge links for the documentation. If it is configured but disconnected, or answers 401 or 403, see rule 6 of section 1.
+5. **When it is not connected**, use `dhcli` as the skills show, and the local knowledge base in `.agents/knowledge/` for the documentation (else the knowledge links). If it is configured but disconnected, or answers 401 or 403, see rule 6 of section 1.
 
 ---
 
@@ -66,7 +70,7 @@ Welcome! This file is the **Single Source of Truth Router** for AI Coding Assist
 
 ## 2. Procedural Agent Skills (`.agents/skills/dh-*/SKILL.md`)
 
-When carrying out a multi-step platform task, load the matching **skill** first. A skill gives the outline of the task: what to build and in which order, the steps that only run locally (encoding sources, uploads, port-forwarding), the pitfalls, and the documentation to read. Each platform step names the MCP tool to use when Core's MCP server is connected and the `dhcli` command to use otherwise (section 0); field details are left to the documentation. `dhcli init --agent` installs this router and the skills from the `templates/` directory of the CLI repository (or from the copies built into the CLI) in the current working directory: the skills go into `.agents/skills/`, and also into `.claude/skills/`, where Claude Code discovers them. The links below refer to the installed skills; only their knowledge references are remote and version-pinned:
+When carrying out a multi-step platform task, load the matching **skill** first. A skill holds the **procedures** that the tools and the documentation alone do not make obvious: the order of the steps, what to wait for and check before going on, the loops that fix a failure (a new version and a new run, never a retry of the same run), the traps, and the documentation to search. Copy its checklist and tick it off. Each platform step names the MCP tool to use when Core's MCP server is connected and the `dhcli` command to use otherwise (section 0); fields come from `describe` and the documentation. `dhcli init --agent` installs this router and the skills from the `templates/` directory of the CLI repository (or from the copies built into the CLI) in the current working directory: the skills go into `.agents/skills/`, and also into `.claude/skills/`, where Claude Code discovers them. The links below refer to the installed skills; only their knowledge references are remote and version-pinned:
 
 | Skill Name | Path | When to Trigger |
 | :--- | :--- | :--- |
@@ -84,6 +88,8 @@ When carrying out a multi-step platform task, load the matching **skill** first.
 ---
 
 ## 3. Versioned Knowledge Base Map (`<%DOCS%>/knowledge/`)
+
+Each page below is also in `.agents/knowledge/` at the same path, when installed: read the local copy first.
 
 ### Pillar 1: Core Entities (`<%DOCS%>/knowledge/entities/`)
 | Entity Page | Kinds & Scope |

@@ -35,8 +35,10 @@ type agentWorkspace struct {
 	branch         string
 	docsURL        string
 	templateSource templates.SourceInfo
-	overwrite      bool
-	files          map[string]string
+	// knowledgeErr says why the knowledge base was not installed; agents then fetch it remotely.
+	knowledgeErr error
+	overwrite    bool
+	files        map[string]string
 }
 
 // installAgentWorkspace fetches the connected Core version and installs
@@ -58,6 +60,11 @@ func installAgentWorkspace(overwrite bool) ([]string, error) {
 		return nil, fmt.Errorf("install agent workspace: %w", err)
 	}
 	fmt.Printf("Agent templates source: %s\n", agent.templateSource)
+	if agent.knowledgeErr != nil {
+		fmt.Printf("Knowledge base not installed (%v); agents fetch it from %s/knowledge\n", agent.knowledgeErr, agent.docsURL)
+	} else {
+		fmt.Printf("Knowledge base: docs %s, in %s\n", agent.branch, knowledgeDir)
+	}
 	log.Printf("Agent workspace installed in %s (Core %s), knowledge pinned to %s/knowledge", agent.root, agent.version, agent.docsURL)
 	return agent.ignorePaths(), nil
 }
@@ -67,6 +74,9 @@ func installAgentWorkspace(overwrite bool) ([]string, error) {
 // the user's own skills.
 func (w *agentWorkspace) ignorePaths() []string {
 	paths := []string{"AGENTS.md", "CLAUDE.md", templates.AgentSkillsDir}
+	if w.knowledgeErr == nil {
+		paths = append(paths, knowledgeDir)
+	}
 	seen := make(map[string]bool)
 	for _, path := range w.paths() {
 		rest, ok := strings.CutPrefix(path, templates.ClaudeSkillsDir+"/")
@@ -172,6 +182,11 @@ func prepareAgentWorkspace(client *http.Client, endpoint, root string, overwrite
 	if err != nil {
 		return nil, fmt.Errorf("render agent templates: %w", err)
 	}
+	// The knowledge base is optional: without it, agents fetch the pages from docsURL.
+	knowledge, knowledgeErr := fetchKnowledge(client, knowledgeBase+"/"+branch+"/knowledge.tar.gz")
+	for path, content := range knowledge {
+		files[path] = content
+	}
 	root, err = filepath.Abs(root)
 	if err != nil {
 		return nil, fmt.Errorf("resolve agent workspace: %w", err)
@@ -182,6 +197,7 @@ func prepareAgentWorkspace(client *http.Client, endpoint, root string, overwrite
 		branch:         branch,
 		docsURL:        docsURL,
 		templateSource: sourceInfo,
+		knowledgeErr:   knowledgeErr,
 		overwrite:      overwrite,
 		files:          files,
 	}
@@ -219,6 +235,11 @@ func (w *agentWorkspace) pendingFiles() ([]string, error) {
 			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 				return nil, fmt.Errorf("agent destination is not a regular directory: %s", parent)
 			}
+		}
+		if w.replacesKnowledge() && strings.HasPrefix(path, knowledgeDir+"/") {
+			// install clears the knowledge folder first
+			pending = append(pending, path)
+			continue
 		}
 		info, err := os.Lstat(target)
 		if os.IsNotExist(err) {
@@ -263,6 +284,25 @@ func (w *agentWorkspace) install() (err error) {
 	if err != nil {
 		return err
 	}
+	backup, err := w.clearKnowledge(root)
+	if err != nil {
+		return err
+	}
+	// runs after the rollback below: the previous knowledge base comes back on failure
+	defer func() {
+		if backup == "" {
+			return
+		}
+		if err != nil {
+			if restoreErr := root.Rename(backup, filepath.FromSlash(knowledgeDir)); restoreErr != nil {
+				err = errors.Join(err, fmt.Errorf("restore the previous knowledge base from %s: %w", backup, restoreErr))
+			}
+			return
+		}
+		if removeErr := root.RemoveAll(backup); removeErr != nil {
+			log.Printf("Cannot remove the previous knowledge base %s: %v", backup, removeErr)
+		}
+	}()
 	var createdFiles, createdDirs []string
 	updatedFiles := make(map[string][]byte)
 	defer func() {
@@ -345,6 +385,42 @@ func (w *agentWorkspace) install() (err error) {
 		}
 	}
 	return nil
+}
+
+// replacesKnowledge says whether a knowledge base was downloaded: it then replaces the installed one
+// whole, so that pages removed from the docs do not stay.
+func (w *agentWorkspace) replacesKnowledge() bool {
+	if w.knowledgeErr != nil {
+		return false
+	}
+	for path := range w.files {
+		if strings.HasPrefix(path, knowledgeDir+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// clearKnowledge moves the installed knowledge folder aside, and only that folder, before the new
+// one is written. It returns where the folder went, or "" when there was none to clear.
+func (w *agentWorkspace) clearKnowledge(root *os.Root) (string, error) {
+	if !w.replacesKnowledge() {
+		return "", nil
+	}
+	dir := filepath.FromSlash(knowledgeDir)
+	if _, err := root.Lstat(dir); os.IsNotExist(err) {
+		return "", nil
+	} else if err != nil {
+		return "", fmt.Errorf("inspect %s: %w", knowledgeDir, err)
+	}
+	backup := filepath.FromSlash(knowledgeBackup)
+	if err := root.RemoveAll(backup); err != nil {
+		return "", fmt.Errorf("remove %s: %w", knowledgeBackup, err)
+	}
+	if err := root.Rename(dir, backup); err != nil {
+		return "", fmt.Errorf("clear %s: %w", knowledgeDir, err)
+	}
+	return backup, nil
 }
 
 func readRootFile(root *os.Root, target string) ([]byte, error) {

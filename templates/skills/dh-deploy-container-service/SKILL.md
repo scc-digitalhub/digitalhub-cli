@@ -1,84 +1,56 @@
 ---
 name: dh-deploy-container-service
-description: Run a Docker/OCI image on DigitalHub - as a batch job (container+job), an HTTP service or web UI such as Streamlit, Gradio or FastAPI (container+serve), a long-running deployment (container+deploy), or an in-cluster image build (container+build) - and reach it with port-forward or the browser proxy.
+description: Runs Docker/OCI images on DigitalHub - as batch jobs (container+job), HTTP services and web UIs such as Streamlit, Gradio or FastAPI (container+serve), long-running deployments (container+deploy) or in-cluster image builds (container+build) - and makes services reachable and verified through port-forward or the browser proxy. Use when the user has an image or a Dockerfile to run, or a web app to publish on DigitalHub.
 ---
 
-# Skill: Custom Containers & HTTP Services
+# Skill: Containers, Jobs & Web Services
 
-Use this skill when running a pre-built Docker/OCI image as a batch job (`container+job`), a web UI or REST API (`container+serve`), a background worker (`container+deploy`), or building an image in the cluster (`container+build`).
+> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md` section 0); reaching services (`services`, `port-forward`, `proxy`) is `dhcli` only. Take fields from `describe` (or `dhcli schema function container`) and the documentation, not from memory.
 
-> **Tools and docs.** Each step names the Core MCP tool to use when its server is connected, then the `dhcli` command to use otherwise (section 0 of `AGENTS.md`); service access (`services`, `port-forward`, `proxy`) is `dhcli` only. Field details are not repeated here: read them in the documentation of the connected Core (`docs_search` with the terms below, then `docs_get`) or, without the MCP server, in the knowledge pages below, and check each object against `describe` (or `dhcli schema`) before creating it. Where the documentation differs from this skill, follow the documentation.
+## Procedure A: Run an Image as a Job
+
+1. **Check the image is pullable**: public, or in the platform's registry. A spec cannot add pull secrets.
+2. **Create the function**: `image`, `command` (a string; arguments go in the run's `args`). `describe` (function, `container`), then `create` it (`dhcli create functions -p <project> -f function.yaml`).
+3. **Create the run**:
+   - MCP: `create` a run of kind `container+job:run` with `spec.task: container+job`, `spec.function: container://<project>/<name>:<function-id>`, and `args`, `envs`, `secrets`, `resources`.
+   - dhcli: `dhcli run container+job -p <project> -n <name> -f run.yaml` (it sets `spec.task` and `spec.function` itself).
+4. **Check it**: get the run until `COMPLETED` or `ERROR` (if it stays `CREATED`, perform the actions `describe` lists: `BUILD`, then `RUN`), then read the main container's log (`logs` view; `dhcli log <run-id> -p <project>`, then `-c <container>`).
+
+## Procedure B: Publish a Web Service and Prove It Answers
+
+Copy this checklist and tick it off:
+
+```
+- [ ] 1. Listening port known; app binds 0.0.0.0
+- [ ] 2. Function created
+- [ ] 3. Serve run created with service_ports
+- [ ] 4. Run RUNNING
+- [ ] 5. Service answers through port-forward
+- [ ] 6. (Web UI) opened through dhcli proxy
+```
+
+1. **Know the port** the process listens on (framework defaults: Gradio `7860`, Streamlit `8501`; better, set it explicitly with an env var) and make the app bind to `0.0.0.0` and use relative URLs.
+2. **Create the function** as in Procedure A.
+3. **Create the run** of `container+serve` (or `container+deploy` for workers without a service), with `service_ports` whose `target_port` is the port of step 1, and `PYTHONUNBUFFERED=1` in `envs` for Python apps:
+   - MCP: `create` a run of kind `container+serve:run` with `spec.task: container+serve`, `spec.function: container://<project>/<name>:<function-id>`, and the fields above.
+   - dhcli: `dhcli run container+serve -p <project> -n <name> -f run.yaml`.
+4. **Wait for `RUNNING`** (get the run; `status.service` then holds the service).
+5. **Probe it** from the workstation:
+   ```bash
+   dhcli port-forward <run-id> -p <project> -l 18000 &
+   curl -i http://localhost:18000/
+   ```
+   Connection refused or `503`: `target_port` does not match the listening port, or the app binds `127.0.0.1`. Read the main container's log, fix the run spec, stop this run (`perform` stop; `dhcli stop <run-id> -p <project>`) and go back to step 3. A changed image or command needs a new function version first.
+6. **Web UIs**: `dhcli proxy <run-id> -p <project>` opens an authenticated browser session through the platform proxy (WebSockets, SSE and cookies work). Never publish the app on third-party domains (e.g. Gradio `share=True`).
+
+The service stays `RUNNING` until stopped; a stopped run is not resumed.
+
+## Procedure C: Build an Image in the Cluster
+
+1. Put the build in the function: a Dockerfile in `spec.source` (`lang: dockerfile`, `base64` on one line), or a `base_image` plus the build run's instructions (search the documentation for both).
+2. Create a `container+build:run` (`spec.task: container+build`; dhcli: `dhcli run container+build -p <project> -n <name>`) and wait for `COMPLETED`; build errors are in its log.
+3. `get` the function: the same version now has `spec.image`, and its job, serve and deploy runs use it (Procedure A or B, from step 3).
 
 ## Documentation
 
-- **Search terms**: `container runtime`, `service_ports`, `container+build instructions`, `dhcli proxy`.
-- **Knowledge**: [container.md](<%DOCS%>/knowledge/runtimes/container.md), [kubernetes-resources.md](<%DOCS%>/knowledge/management/kubernetes-resources.md), [storage-and-services.md](<%DOCS%>/knowledge/cli/storage-and-services.md)
-
-## Before You Start
-
-- [ ] The project exists; the function name uses lowercase letters, digits and hyphens.
-- [ ] The image is public or in the platform's registry: the only pull secret Core attaches is the platform registry's, and a spec cannot add one.
-
-## Procedure
-
-### 1. Create the Function
-
-```yaml
-kind: container
-name: <function-name>
-spec:
-  image: "<registry>/<org>/<image>:<tag>"
-  image_pull_policy: Always
-  command: "<entrypoint>"     # a string; args belong to the run
-```
-
-- **MCP**: `describe` (function, `container`), then `create` the function.
-- **dhcli**: add `project: <project>`, then `dhcli create functions -p <project> -f function.yaml`.
-
-### 2. Run It
-
-A job (`container+job`):
-
-```yaml
-spec:
-  args: ["--input", "/mnt/data/in.parquet"]
-  envs:
-    - name: LOG_LEVEL
-      value: "INFO"
-  resources:
-    cpu: "2"
-    mem: "4Gi"
-```
-
-A service (`container+serve`): `target_port` must be the port the process listens on, bound to `0.0.0.0` (framework defaults: Gradio `7860`, Streamlit `8501`):
-
-```yaml
-spec:
-  service_type: ClusterIP
-  service_ports:
-    - port: 80
-      target_port: 8000
-  envs:
-    - name: PYTHONUNBUFFERED   # Python apps: otherwise stdout may never reach the logs
-      value: "1"
-  resources:
-    cpu: "1"
-    mem: "2Gi"
-```
-
-- **MCP**: `create` a run of kind `container+job:run` (or `container+serve:run`, `container+deploy:run`) with `spec.task: container+job` (or `+serve`, `+deploy`), `spec.function: container://<project>/<function-name>:<function-id>` and the spec above.
-- **dhcli**: `dhcli run container+job -p <project> -n <function-name> -f run.yaml` (or `+serve`, `+deploy`); it sets `spec.function` and `spec.task` itself.
-
-Secrets go in `spec.secrets` (see `dh-secure-and-configure-secrets`). Services and deployments stay `RUNNING` until stopped (`perform` stop; `dhcli stop <run-id> -p <project>`); to change the image or spec, create a new function version and a new run.
-
-### 3. Check and Reach It
-
-- `get` the run until `RUNNING` (services) or `COMPLETED` (jobs); `status.service` holds the service.
-- Logs, one container at a time: `get` with the `logs` view, or `dhcli log <run-id> -p <project>` (lists the containers on stderr), then `-c <container>`.
-- From the workstation (`dhcli` only):
-  ```bash
-  dhcli services -p <project>                              # service URLs
-  dhcli port-forward -p <project> -f <function-name> -l 8000   # for curl and scripts
-  dhcli proxy -p <project> -f <function-name>              # web UIs in the browser
-  ```
-  `proxy` opens an authenticated browser session through the platform proxy, so WebSockets, SSE and cookies work. The app must use relative URLs. Never publish it on third-party domains (e.g. Gradio `share=True`).
+Search for: `container runtime`, `service_ports`, `container+build`, `dhcli proxy`. Without the MCP server, grep those words in `.agents/knowledge/`. Pages (in `.agents/knowledge/`, else `<%DOCS%>/knowledge/`): `runtimes/container.md`, `management/kubernetes-resources.md`, `cli/storage-and-services.md`.

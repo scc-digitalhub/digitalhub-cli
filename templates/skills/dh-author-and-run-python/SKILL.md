@@ -1,86 +1,65 @@
 ---
 name: dh-author-and-run-python
-description: Write and run Python code on DigitalHub - a python function (a handler script) run as a batch job (python+job) or an HTTP service (python+serve), with an optional dependency build (python+build), then check the run's state, logs, outputs and metrics.
+description: Ships Python code to DigitalHub and runs it - a python function run as a batch job (python+job) or an HTTP service (python+serve), with an optional image build (python+build), checked until it completes, and fixed by new versions and new runs. Use when the user wants to run a Python script, handler or service on DigitalHub, or a Python run failed.
 ---
 
-# Skill: Authoring, Building & Running Python Functions
+# Skill: Python Functions, from Code to a Checked Run
 
-Use this skill when creating or changing a Python function (`kind: python`), running it as a batch job (`python+job`) or an HTTP service (`python+serve`, a Nuclio processor in the run's pod), building its dependencies into an image (`python+build`), and checking what the run did.
+> **Tools.** Each step names Core's MCP tool, then the `dhcli` command to use when that server is not connected (`AGENTS.md` section 0). Take fields from `describe` (or `dhcli schema function python`) and the documentation, not from memory.
 
-> **Tools and docs.** Each step names the Core MCP tool to use when its server is connected, then the `dhcli` command to use otherwise (section 0 of `AGENTS.md`). Field details (spec fields, defaults, allowed values) are not repeated here: read them in the documentation of the connected Core (`docs_search` with the terms below, then `docs_get`) or, without the MCP server, in the knowledge pages below, and check each object against `describe` (or `dhcli schema`) before creating it. Where the documentation differs from this skill, follow the documentation.
+## Procedure A: Run Code
+
+Copy this checklist and tick it off:
+
+```
+- [ ] 1. Handler written, encoded
+- [ ] 2. Function version created
+- [ ] 3. (Optional) Build COMPLETED, spec.image set
+- [ ] 4. Run created
+- [ ] 5. Run checked: state, main container log, outputs
+```
+
+1. **Write and encode.** The handler is a function of the script; declare `project`, `run` to log outputs. Core never reads local files: `base64 < handler.py | tr -d '\n'` goes into `spec.source.base64`, with `lang: python` and `handler: <function>` (or `<module>:<function>`), all under `spec.source`.
+2. **Create the function.** `describe` (function, `python`), then `create` it (`dhcli create functions -p <project> -f function.yaml`). Get its id: runs reference a version.
+3. **Build (optional).** `spec.requirements` are installed whenever a container starts, so runs work without a build. Build when that is slow or unreliable: create a `python+build:run` (step 4 shape), wait for `COMPLETED` (step 5), then `get` the function: the same version now has `spec.image`.
+4. **Create the run.**
+   - MCP: `create` a run of kind `python+job:run` (or `python+serve:run`) with `spec.task: python+job` (or `python+serve`), `spec.function: python://<project>/<name>:<function-id>`, and the run fields below.
+   - dhcli: `dhcli run python+job -p <project> -n <name> -f run.yaml` (or `python+serve`). It sets `spec.task` and `spec.function` itself: leave them out of `run.yaml`.
+
+   ```yaml
+   spec:
+     envs:
+       - name: PYTHONUNBUFFERED   # without it, print() output may never reach the logs
+         value: "1"
+     inputs:       # <handler arg>: store://<project>/<entity-type>/<kind>/<name>:<id>
+     parameters:   # <handler arg>: <plain value>
+     resources: {cpu: "1", mem: "2Gi"}
+   ```
+
+5. **Check it.** Core builds and starts the run on create; if it stays `CREATED`, perform the actions `describe` lists for it (`BUILD`, then `RUN`). Get the run until it leaves the transient states (`READY`, `PENDING`): a job ends `COMPLETED` or `ERROR`, a service stays `RUNNING` (port 8080) until stopped.
+
+   ```bash
+   for i in $(seq 60); do s=$(dhcli get runs <run-id> -p <project> -o json | jq -r .status.state); echo "$s"
+     case "$s" in COMPLETED|RUNNING|ERROR|STOPPED) break;; esac; sleep 10; done
+   ```
+
+   Then read the **main** container's log (`get` with the `logs` view; `dhcli log <run-id> -p <project>` lists the containers on stderr, then `-c <main-container>`), and the outputs and metrics (`relationships`, `metrics` views; `--relationships`, `--metrics`). In `ERROR`, go to Procedure B.
+
+## Procedure B: Fix and Retry
+
+A run in `ERROR` can only be deleted, and a function spec never changes: every fix is a new function version and a new run.
+
+1. Find the cause with `dh-troubleshoot-run` (`status.message`, then the main container's log).
+2. Create a new version (same name) with the fix. **If only the code changed** and an earlier version has a `spec.image` from a `COMPLETED` build, copy that `spec.image` into the new version: its runs start without installing anything.
+3. Create a new run with the new version's id (Procedure A, steps 4 and 5). Repeat until it completes.
+
+## Traps
+
+- **`python+job`**: `spec.inputs` arrive as SDK objects (`.as_df()` on `table`, `.download()`), `spec.parameters` as plain values; their keys must be the handler's argument names.
+- **`python+serve`**: the request handler gets only `context`, `event`, `project`, `run`. Load models in the function named by `spec.source.init_function`, which gets the run's `spec.init_parameters` (names must match) and can keep objects on `context`.
+- **No output in the logs** is usually buffering (`PYTHONUNBUFFERED`), and the first container listed is usually the init container, not your code.
+- `python_version` takes only the values `describe` lists.
 
 ## Documentation
 
-- **Search terms**: `python runtime`, `handler`, `init_function`, `log_dataitem`, `run spec`.
-- **Knowledge**: [python.md](<%DOCS%>/knowledge/runtimes/python.md), [function.md](<%DOCS%>/knowledge/entities/function.md), [run.md](<%DOCS%>/knowledge/entities/run.md), [handler-authoring.md](<%DOCS%>/knowledge/sdk/handler-authoring.md), [data-models-and-metrics.md](<%DOCS%>/knowledge/sdk/data-models-and-metrics.md)
-
-## Before You Start
-
-- [ ] The project exists.
-- [ ] The function name uses lowercase letters, digits and hyphens.
-
-## Procedure
-
-### 1. Write and Encode the Handler
-
-- Declare `project` and/or `run` arguments to log outputs (`project.log_dataitem(...)`, `project.log_sklearn(...)`, `run.log_metric(...)`).
-- **`python+job`**: the run's `spec.inputs` arrive as SDK objects (`.as_df()` on `table` dataitems, `.download()`), its `spec.parameters` as plain values; argument names must match their keys.
-- **`python+serve`**: the request handler (`def predict(context, event):`) gets only `context`, `event`, `project` and `run`. Load models in a startup function named in `spec.source.init_function`: it gets the run's `spec.init_parameters` (names must match) and can keep objects on `context`.
-- Core never reads local files: encode the script into one line, `base64 < handler.py | tr -d '\n'`.
-
-### 2. Create the Function
-
-The source goes under `spec.source`:
-
-```yaml
-kind: python
-name: <function-name>
-spec:
-  python_version: PYTHON3_10        # allowed values: describe
-  requirements: ["<package>"]
-  source:
-    lang: python
-    handler: <entry_function>        # or <module>:<function>
-    base64: "<base64>"
-```
-
-- **MCP**: `describe` (function, `python`), then `create` the function with these fields.
-- **dhcli**: add `project: <project>`, then `dhcli create functions -p <project> -f function.yaml`.
-
-A change is a new version: create the function again with the same name.
-**Fast retry**: if only the code changed and a `python+build` run of an earlier version reached `COMPLETED`, copy that version's `spec.image` into the new one, so its runs start without installing requirements.
-
-### 3. Build (Optional)
-
-`spec.requirements` are pip-installed whenever the container starts, so runs work without a build. Build when installs at startup are slow or unreliable; a `COMPLETED` build writes `spec.image` into the same function version.
-
-- **MCP**: `create` a run of kind `python+build:run` with `spec.task: python+build` and `spec.function: python://<project>/<function-name>:<function-id>` (the id from `get`).
-- **dhcli**: `dhcli run python+build -p <project> -n <function-name>`
-
-### 4. Run
-
-```yaml
-spec:
-  envs:
-    - name: PYTHONUNBUFFERED   # otherwise print() output may never reach the logs
-      value: "1"
-  inputs:
-    # <arg>: "store://<project>/<entity-type>/<kind>/<name>:<id>"   (no :<id>: the latest version)
-  parameters:
-    # <arg>: <value>
-  resources:
-    cpu: "1"
-    mem: "2Gi"
-```
-
-- **MCP**: `create` a run of kind `python+job:run` (or `python+serve:run`) with `spec.task: python+job` (or `python+serve`), `spec.function: python://<project>/<function-name>:<function-id>`, and the spec above.
-- **dhcli**: `dhcli run python+job -p <project> -n <function-name> -f run.yaml` (or `python+serve`). `dhcli run` sets `spec.function` and `spec.task` itself: leave them out of `run.yaml`.
-
-Core builds and starts the run when it is created. A service listens on port 8080 and stays `RUNNING` until stopped (`perform` stop; `dhcli stop <run-id> -p <project>`).
-
-### 5. Check the Run
-
-- **State**: `get` the run (`dhcli get runs <run-id> -p <project> -o json | jq 'del(.status.k8s)'`); `status.message` holds the error.
-- **Logs**, one container at a time; the first is often the init container: `get` with the `logs` view, or `dhcli log <run-id> -p <project>`, which lists the containers on stderr, then `-c <main-container>`.
-- **Outputs and metrics**: `get` with the `relationships` and `metrics` views (`dhcli get runs <run-id> -p <project> --relationships`, `--metrics -o json`).
-- **`ERROR`** is set by Core and the run can only be deleted: fix the code, create a new function version (fast retry above) and a new run. See `dh-troubleshoot-run`.
+Search for: `python runtime`, `handler`, `init_function`, `log_dataitem`. Without the MCP server, grep those words in `.agents/knowledge/`. Pages (in `.agents/knowledge/`, else `<%DOCS%>/knowledge/`): `runtimes/python.md`, `sdk/handler-authoring.md`, `sdk/data-models-and-metrics.md`, `entities/run.md`.

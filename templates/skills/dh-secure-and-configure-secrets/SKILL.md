@@ -1,63 +1,26 @@
 ---
 name: dh-secure-and-configure-secrets
-description: Give DigitalHub runs credentials the platform does not provide (Hugging Face tokens, external database, object store or API keys) - store them as project secrets with dhcli and inject them into function and workflow runs through spec.secrets.
+description: Gets credentials into DigitalHub runs without exposing them - stores values the platform does not provide (Hugging Face tokens, external database, object store or API keys) as project secrets through dhcli, injects them through spec.secrets, and verifies the run sees them. Use when a workload needs a token, password or key.
 ---
 
-# Skill: Project Secrets & Credential Injection
+# Skill: Secrets Without Exposure
 
-Use this skill when a workload needs a credential the platform does not already provide: a Hugging Face token for gated models, or credentials for an external database, object store or API.
-
-> **Tools and docs.** Secret values go through `dhcli` only: Core's MCP server handles secret metadata, never values. For the other steps, use the MCP tools when the server is connected, else `dhcli` (section 0 of `AGENTS.md`). For details, search the documentation of the connected Core (`docs_search` with the terms below, then `docs_get`) or, without the MCP server, read the knowledge pages below. Where the documentation differs from this skill, follow the documentation.
-
-> **Platform credentials are already injected.** Every run pod receives the platform configuration and short-lived credentials for the platform's own S3 store and database (`AWS_*`, `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, ...), the same values `dhcli config` and `dhcli credentials` show. Read them from the environment; do not create secrets for them.
-
-## Documentation
-
-- **Search terms**: `secret`, `spec.secrets`, `secret naming`.
-- **Knowledge**: [secret.md](<%DOCS%>/knowledge/entities/secret.md), [kubernetes-resources.md](<%DOCS%>/knowledge/management/kubernetes-resources.md), [governance-and-security.md](<%DOCS%>/knowledge/management/governance-and-security.md)
-
-## Before You Start
-
-- [ ] **No plaintext**: never write passwords, tokens or keys in manifests (`spec.envs`), scripts or commits.
-- [ ] The secret name becomes the name of an environment variable: use `UPPER_SNAKE_CASE` (e.g. `HF_TOKEN`), with letters, digits, `_` and `-` only. Do not reuse the names of platform variables (`DB_*`, `AWS_*`, `DHCORE_*`): the platform value wins and the secret is not seen.
+> **Tools.** Secret values go through `dhcli` only: Core's MCP server handles secret metadata, never values. For the other steps, use Core's MCP tools when the server is connected, else `dhcli` (`AGENTS.md` section 0).
 
 ## Procedure
 
-### 1. Store the Secret (`dhcli` Only)
+1. **Check the platform does not already provide it.** Every run pod receives the platform configuration and short-lived credentials for the platform's own S3 store and database (`AWS_*`, `DB_*`, `DHCORE_*`), the values `dhcli config` and `dhcli credentials` show. Read those from the environment; never make secrets of them.
+2. **Name it** as the environment variable the code will read: `UPPER_SNAKE_CASE` (`HF_TOKEN`), letters, digits, `_` and `-` only, and not a platform name (`DB_*`, `AWS_*`, `DHCORE_*`): the platform value would win.
+3. **Store the value, without seeing it.** Never ask the user to paste a secret into the conversation, and never write one into a manifest, script, command line or commit. Ask the user to run one of these themselves, or to point you to a file or variable that already holds the value:
+   ```bash
+   dhcli create secret <NAME> -p <project> --from-file ./secret.txt
+   printf '%s' "$VALUE" | dhcli create secret <NAME> -p <project> --value-stdin
+   printf '%s' "$VALUE" | dhcli update secret <NAME> -p <project> --value-stdin   # a new value
+   ```
+4. **Check it exists**: `list` the project's secrets (`dhcli list secrets -p <project>`). Never print a value (`--show-value`) unless the user asks.
+5. **Inject it**: add the name to the run's `spec.secrets` (the run object, or the run file). It becomes an environment variable with that name.
+6. **Verify**: the code reads `os.environ["<NAME>"]` and fails clearly when it is missing. Create the run and check the main container's log for authentication errors (`logs` view; `dhcli log <run-id> -p <project> -c <container>`), without logging the value itself.
 
-`dhcli create secret` creates the secret (`spec.path: secret://<name>`, Kubernetes provider) and stores its value. Read the value from a file or standard input, never from a literal on the command line (`--value` stays in the shell history):
+## Documentation
 
-```bash
-dhcli create secret <SECRET_NAME> -p <project> --from-file ./secret.txt
-printf '%s' "$SECRET_VALUE" | dhcli create secret <SECRET_NAME> -p <project> --value-stdin
-printf '%s' "$SECRET_VALUE" | dhcli update secret <SECRET_NAME> -p <project> --value-stdin   # a new value
-```
-
-To check that it exists, `list` the project's secrets (`dhcli list secrets -p <project>`). Do not print values (`dhcli get secret ... --show-value`) unless the user asks.
-
-### 2. Inject It into Runs
-
-List the secret names in the run's `spec.secrets`, in the run file or the run object:
-
-```yaml
-spec:
-  secrets:
-    - <SECRET_NAME>
-```
-
-Each one becomes an environment variable named after the secret.
-
-### 3. Read It in Code
-
-```python
-import os
-
-def handler(project, run):
-    token = os.environ.get("<SECRET_NAME>")
-    if not token:
-        raise ValueError("Missing secret: <SECRET_NAME>")
-```
-
-### 4. Verify
-
-Create the run (see the skill of its runtime) and check that it starts without authentication errors in the main container's log: `get` the run with the `logs` view, or `dhcli log <run-id> -p <project> -c <container>`.
+Search for: `secret`, `spec.secrets`, `credentials`. Without the MCP server, grep those words in `.agents/knowledge/`. Pages (in `.agents/knowledge/`, else `<%DOCS%>/knowledge/`): `entities/secret.md`, `management/governance-and-security.md`.

@@ -185,11 +185,20 @@ digitalhub-cli/templates/           User's working repository/
   CLAUDE.md                          CLAUDE.md
   skills/dh-*/SKILL.md                .agents/skills/dh-*/SKILL.md
                                      .claude/skills/dh-*/SKILL.md
+scc-digitalhub.github.io/docs/
+  <version>/knowledge.tar.gz          .agents/knowledge/
 ```
 
 The destination is the current working directory. `CLAUDE.md` imports `AGENTS.md`, which links
 to the local, agent-neutral skills in `.agents/skills/`. Each skill is also written to
 `.claude/skills/`, the only project location where Claude Code discovers skills.
+`init --agent` also downloads the knowledge base of the selected docs version, the archive Core
+builds into its MCP server for `docs_search` and `docs_get`, and extracts its pages into
+`.agents/knowledge/`, so agents without Core's MCP server search the same documentation locally.
+That folder belongs to `dhcli`: each download replaces it whole, without `--overwrite`, so pages
+removed from the docs do not stay; nothing else is cleared, and a failed installation restores the
+previous folder. If the download fails, the installed knowledge base is kept (or, without one,
+agents fetch the pages remotely), and the templates are still installed.
 Every `<%DOCS%>` placeholder becomes `https://raw.githubusercontent.com/scc-digitalhub/docs/0.16`
 in this example. Knowledge stays remote under that branch's `knowledge/` folder and is
 fetched by the agent when needed. Relative knowledge links resolve against the fetched
@@ -235,7 +244,7 @@ without `headersHelper` keep the written token: run `dhcli init --mcp --overwrit
 Other servers in the file are kept; an existing server with the Core's name is replaced only with
 `--overwrite`. The file is owner-readable only and should not be committed.
 As the final step, `init` creates or updates `.gitignore` with the output paths of the selected
-steps. Agent initialization adds `AGENTS.md`, `CLAUDE.md`, `.agents/skills/`, and each installed
+steps. Agent initialization adds `AGENTS.md`, `CLAUDE.md`, `.agents/skills/`, `.agents/knowledge/`, and each installed
 `.claude/skills/dh-*/` directory, so your own Claude Code skills stay tracked; unrelated paths
 are not added. A venv
 outside the current directory cannot be ignored by this `.gitignore` and is reported for manual
