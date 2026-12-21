@@ -7,6 +7,7 @@ package initialize
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -41,11 +42,10 @@ func initVenv(venvPath string, venvName string, includePre bool, overwrite bool)
 		return fmt.Errorf("unsupported Python version (need >= 3.9): %s", strings.TrimSpace(string(out)))
 	}
 
-	// Get API version
-	apiVer := viper.GetString("dhcore_version")
-	parts := strings.SplitN(apiVer, ".", 3)
-	if len(parts) > 2 {
-		apiVer = parts[0] + "." + parts[1]
+	// Packages follow the Core major.minor version
+	apiVer, nextMinor, err := coreMinorRange(viper.GetString("dhcore_version"))
+	if err != nil {
+		return err
 	}
 
 	uvExe := findUV()
@@ -77,9 +77,12 @@ func initVenv(venvPath string, venvName string, includePre bool, overwrite bool)
 		}
 	}
 
+	// An existing venv is only reached with --overwrite or after the user agreed to get the
+	// newest patch version, so its packages are always upgraded.
+	upgrade := overwrite || venvExists
+
 	// Build pip command
 	// If --pre is passed, allow beta versions. Otherwise, require stable versions.
-	nextMinor := incrementMinorVersion(apiVer)
 	var pipSpec string
 	if includePre {
 		pipSpec = ">=" + apiVer + ".0b0,<" + nextMinor
@@ -92,7 +95,7 @@ func initVenv(venvPath string, venvName string, includePre bool, overwrite bool)
 		var cmd *exec.Cmd
 		if uvExe != "" {
 			uvArgs := []string{"pip", "install", "--python", pythonExe, pkg + pipSpec}
-			if overwrite {
+			if upgrade {
 				uvArgs = append(uvArgs, "--upgrade")
 			}
 			if includePre {
@@ -101,7 +104,7 @@ func initVenv(venvPath string, venvName string, includePre bool, overwrite bool)
 			cmd = exec.Command(uvExe, uvArgs...)
 		} else {
 			pipArgs := []string{"-m", "pip", "install", pkg + pipSpec}
-			if overwrite {
+			if upgrade {
 				pipArgs = append(pipArgs, "--upgrade")
 			}
 			if includePre {
@@ -288,17 +291,20 @@ func isAlpine() bool {
 	return err == nil
 }
 
-// incrementMinorVersion increments the minor version number
-// e.g., "0.15" -> "0.16"
-func incrementMinorVersion(apiVer string) string {
-	parts := strings.Split(apiVer, ".")
-	if len(parts) < 2 {
-		return apiVer // Fallback if format unexpected
+// coreMinorRange returns the Core major.minor version and the next minor version, which bound
+// the package versions: "0.16.2" gives "0.16" and "0.17".
+func coreMinorRange(coreVer string) (string, string, error) {
+	coreVer = strings.TrimSpace(coreVer)
+	if coreVer == "" {
+		return "", "", errors.New("Core version unknown; register and select an environment first")
 	}
-	major := parts[0]
-	minor, err := strconv.Atoi(parts[1])
-	if err != nil {
-		return apiVer // Fallback if parse fails
+	parts := strings.SplitN(coreVer, ".", 3)
+	if len(parts) >= 2 {
+		major, err1 := strconv.Atoi(parts[0])
+		minor, err2 := strconv.Atoi(parts[1])
+		if err1 == nil && err2 == nil {
+			return fmt.Sprintf("%d.%d", major, minor), fmt.Sprintf("%d.%d", major, minor+1), nil
+		}
 	}
-	return major + "." + strconv.Itoa(minor+1)
+	return "", "", fmt.Errorf("unexpected Core version %q", coreVer)
 }
