@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"dhcli/keys"
 )
@@ -20,6 +21,9 @@ type Options struct {
 	Venv, EnvFile, Agent, Config bool
 	// VenvPath is where the virtual environment goes; .venv by default.
 	VenvPath string
+	// Python is the Python version (major.minor) for a new virtual environment; by default one the
+	// Core supports, or python3.
+	Python string
 	// Pre includes pre-release packages in the virtual environment.
 	Pre bool
 	// Overwrite updates what exists without asking.
@@ -40,6 +44,14 @@ func Run(w io.Writer, o Options) error {
 	if !o.Venv && o.Pre {
 		return errors.New("--pre requires the venv step")
 	}
+	if o.Python != "" {
+		if !o.Venv {
+			return errors.New("--python requires the venv step")
+		}
+		if _, _, ok := parsePythonVersion(o.Python); !ok || strings.Count(o.Python, ".") != 1 {
+			return fmt.Errorf("--python takes a major.minor version, such as 3.12: %q", o.Python)
+		}
+	}
 
 	var paths []string
 	if o.Venv {
@@ -47,7 +59,7 @@ func Run(w io.Writer, o Options) error {
 		if path == "" {
 			path = ".venv"
 		}
-		if err := initVenv(path, o.Environment, o.Pre, o.Overwrite); err != nil {
+		if err := initVenv(path, o.Environment, o.Python, o.Pre, o.Overwrite); err != nil {
 			return fmt.Errorf("venv: %w", err)
 		}
 		paths = append(paths, path)

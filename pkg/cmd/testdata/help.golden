@@ -552,6 +552,7 @@ Initialize a virtual environment, .env, agent templates and local configuration
       --environment string            registered environment to use (overrides --env)
       --overwrite[=true|false]        update an existing venv and initialization files without asking
       --pre[=true|false]              include pre-release versions when installing
+      --python string                 Python version (major.minor) for a new virtual environment
       --skip-gitignore[=true|false]   do not create or update .gitignore
       --venv[=true|false]             initialize a Python virtual environment
 

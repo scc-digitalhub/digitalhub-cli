@@ -14,17 +14,22 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+
+	"dhcli/handlers/utils"
+	"dhcli/keys"
 
 	"github.com/spf13/viper"
 )
 
 // initVenv initializes a Python virtual environment at the given path
 // and installs dependencies. If the path already contains a valid venv, it just installs
-// dependencies. If not, it creates a new venv first. Overwrite updates packages
-// in place without prompting when the venv already exists.
-func initVenv(venvPath string, venvName string, includePre bool, overwrite bool) error {
+// dependencies. If not, it creates a new venv first, with the Python version requested or else
+// one the Core supports, when the Core lists them. Overwrite updates packages in place without
+// prompting when the venv already exists.
+func initVenv(venvPath string, venvName string, python string, includePre bool, overwrite bool) error {
 	// Normalize path
 	absPath, err := filepath.Abs(venvPath)
 	if err != nil {
@@ -33,17 +38,12 @@ func initVenv(venvPath string, venvName string, includePre bool, overwrite bool)
 
 	log.Printf("Using venv path: %s", absPath)
 
-	// Check Python version
-	out, err := exec.Command("python3", "--version").Output()
-	if err != nil {
-		return fmt.Errorf("python3 not found: %w", err)
-	}
-	if !supportedPythonVersion(string(out)) {
-		return fmt.Errorf("unsupported Python version (need >= 3.9): %s", strings.TrimSpace(string(out)))
-	}
+	// A config saved before the Core published these keys is refreshed once.
+	utils.EnsureEnvironmentKeys(keys.DhCoreVersion, keys.PythonVersions)
+	supported := utils.SplitCSV(viper.GetString(keys.PythonVersions))
 
 	// Packages follow the Core major.minor version
-	apiVer, nextMinor, err := coreMinorRange(viper.GetString("dhcore_version"))
+	apiVer, nextMinor, err := coreMinorRange(viper.GetString(keys.DhCoreVersion))
 	if err != nil {
 		return err
 	}
@@ -59,13 +59,30 @@ func initVenv(venvPath string, venvName string, includePre bool, overwrite bool)
 
 	if venvExists {
 		log.Printf("Found existing venv at %s", absPath)
+		if err := checkVenvPython(pythonVersion(pythonExe), python, supported); err != nil {
+			return err
+		}
 		if !overwrite && !promptYesNo(fmt.Sprintf("Newest patch version of digitalhub %v will be installed, continue? Y/n", apiVer)) {
 			log.Println("Installation cancelled by user.")
 			return nil
 		}
 	} else {
-		log.Printf("Creating new venv at %s", absPath)
-		if err := createVenv(absPath, venvName, uvExe); err != nil {
+		local := pythonVersion("python3")
+		interpreter, err := selectPython(supported, python, local, uvExe != "", onPath)
+		if err == nil && uvExe == "" {
+			err = checkVenvModule(interpreter)
+		}
+		// Offer uv only when it would create the venv.
+		if _, withUV := selectPython(supported, python, local, true, onPath); err != nil && uvExe == "" && withUV == nil {
+			if uvExe, err = offerUV(err); err == nil {
+				interpreter, err = selectPython(supported, python, local, true, onPath)
+			}
+		}
+		if err != nil {
+			return err
+		}
+		log.Printf("Creating new venv at %s with %s", absPath, interpreter)
+		if err := createVenv(absPath, venvName, uvExe, interpreter); err != nil {
 			return fmt.Errorf("failed to create venv: %w", err)
 		}
 	}
@@ -101,7 +118,7 @@ func initVenv(venvPath string, venvName string, includePre bool, overwrite bool)
 			if includePre {
 				uvArgs = append(uvArgs, "--pre")
 			}
-			cmd = exec.Command(uvExe, uvArgs...)
+			cmd = uvCommand(uvExe, uvArgs...)
 		} else {
 			pipArgs := []string{"-m", "pip", "install", pkg + pipSpec}
 			if upgrade {
@@ -138,9 +155,9 @@ func isValidVenv(path string) bool {
 	return err1 == nil && err2 == nil
 }
 
-// createVenv creates a new Python virtual environment at the given path.
-// If uvExe is non-empty, uv is used instead of python3 -m venv.
-func createVenv(path string, name string, uvExe string) error {
+// createVenv creates a new Python virtual environment at the given path with the given
+// interpreter: a version request for uv when uvExe is non-empty, else an executable run with -m venv.
+func createVenv(path string, name string, uvExe string, interpreter string) error {
 	// Check if path already exists
 	if info, err := os.Stat(path); err == nil {
 		// Path exists - check if it's a valid venv
@@ -163,11 +180,11 @@ func createVenv(path string, name string, uvExe string) error {
 	var stderr bytes.Buffer
 	var cmd *exec.Cmd
 	if uvExe != "" {
-		// uv venv respects the active python3 via --python
+		// uv uses a matching installed Python, or downloads one for a version request
 		// --seed installs pip inside the venv so downstream pip commands still work
-		cmd = exec.Command(uvExe, "venv", "--seed", "--python", "python3", "--prompt", name, path)
+		cmd = uvCommand(uvExe, "venv", "--seed", "--python", interpreter, "--prompt", name, path)
 	} else {
-		cmd = exec.Command("python3", "-m", "venv", "--prompt", name, path)
+		cmd = exec.Command(interpreter, "-m", "venv", "--prompt", name, path)
 	}
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = &stderr
@@ -185,15 +202,6 @@ func createVenv(path string, name string, uvExe string) error {
 	}
 
 	return nil
-}
-
-// findUV returns the path to the uv executable, or "" if uv is not on PATH.
-func findUV() string {
-	path, err := exec.LookPath("uv")
-	if err != nil {
-		return ""
-	}
-	return path
 }
 
 // ensurePip checks whether pip is available inside the venv and attempts to
@@ -223,24 +231,122 @@ func ensurePip(pythonExe string) error {
 	return nil
 }
 
-func supportedPythonVersion(ver string) bool {
-	ver = strings.TrimSpace(ver)
-	if idx := strings.Index(ver, " "); idx >= 0 && len(ver) > idx+1 {
-		ver = ver[idx+1:]
+// minPythonMinor is the lowest Python 3 minor version accepted when the Core does not list the
+// versions it supports.
+const minPythonMinor = 9
+
+// selectPython returns the interpreter for a new venv: a version for uv, else an executable.
+// supported lists the Python versions the Core supports, if it publishes them; requested is
+// --python; local is the version of python3 on PATH ("" if none); onPath reports whether an
+// executable is on PATH. A supported python3 is preferred; else uv gets the highest supported
+// version, which it downloads if needed, or the highest supported python3.X on PATH is used.
+func selectPython(supported []string, requested, local string, uv bool, onPath func(string) bool) (string, error) {
+	if requested != "" {
+		if len(supported) > 0 && !slices.Contains(supported, requested) {
+			return "", fmt.Errorf("Python %s is not supported by the Core; supported: %s", requested, strings.Join(supported, ", "))
+		}
+		switch {
+		case uv:
+			return requested, nil
+		case local == requested:
+			return "python3", nil
+		case onPath("python" + requested):
+			return "python" + requested, nil
+		}
+		return "", fmt.Errorf("python%s not found; install it, or install uv to download it", requested)
 	}
-	parts := strings.Split(ver, ".")
+	if len(supported) == 0 {
+		if local == "" {
+			return "", errors.New("python3 not found")
+		}
+		if _, minor, ok := parsePythonVersion(local); !ok || minor < minPythonMinor {
+			return "", fmt.Errorf("unsupported Python version %s (need >= 3.%d)", local, minPythonMinor)
+		}
+		return "python3", nil
+	}
+	if slices.Contains(supported, local) {
+		return "python3", nil
+	}
+	byNewest := slices.Clone(supported)
+	slices.SortFunc(byNewest, func(a, b string) int {
+		_, ma, _ := parsePythonVersion(a)
+		_, mb, _ := parsePythonVersion(b)
+		return mb - ma
+	})
+	if uv {
+		return byNewest[0], nil
+	}
+	for _, v := range byNewest {
+		if onPath("python" + v) {
+			return "python" + v, nil
+		}
+	}
+	found := "no python3"
+	if local != "" {
+		found = "python3 is " + local
+	}
+	return "", fmt.Errorf("no supported Python found (%s; the Core supports %s); install one of them, or install uv to download it",
+		found, strings.Join(supported, ", "))
+}
+
+// checkVenvPython checks the Python version of an existing venv, if known: it must be the
+// requested one, and a version the Core does not list only gets a warning.
+func checkVenvPython(version, requested string, supported []string) error {
+	if version == "" {
+		return nil
+	}
+	if requested != "" && version != requested {
+		return fmt.Errorf("the existing venv uses Python %s, not %s: remove it or choose another path", version, requested)
+	}
+	if len(supported) > 0 && !slices.Contains(supported, version) {
+		log.Printf("⚠  The existing venv uses Python %s, which the Core does not support (supported: %s); runs on the platform may behave differently.",
+			version, strings.Join(supported, ", "))
+	}
+	return nil
+}
+
+// pythonVersion returns the major.minor version of a Python executable, or "" if it cannot be run.
+func pythonVersion(exe string) string {
+	out, err := exec.Command(exe, "--version").Output()
+	if err != nil {
+		return ""
+	}
+	// "Python 3.12.1"
+	fields := strings.Fields(string(out))
+	if len(fields) < 2 {
+		return ""
+	}
+	major, minor, ok := parsePythonVersion(fields[1])
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("%d.%d", major, minor)
+}
+
+// parsePythonVersion parses the major and minor numbers of a version such as 3.12 or 3.12.1.
+func parsePythonVersion(v string) (int, int, bool) {
+	parts := strings.SplitN(v, ".", 3)
 	if len(parts) < 2 {
-		return false
+		return 0, 0, false
 	}
-	maj, err := strconv.Atoi(parts[0])
-	if err != nil || maj != 3 {
-		return false
+	major, err1 := strconv.Atoi(parts[0])
+	minor, err2 := strconv.Atoi(parts[1])
+	return major, minor, err1 == nil && err2 == nil
+}
+
+// checkVenvModule checks that a Python executable can create a venv with pip, which some
+// distributions ship separately.
+func checkVenvModule(interpreter string) error {
+	if err := exec.Command(interpreter, "-c", "import venv, ensurepip").Run(); err != nil {
+		return fmt.Errorf("%s cannot create a venv: the venv module is not available. %s", interpreter, venvInstallHint())
 	}
-	min, err := strconv.Atoi(parts[1])
-	if err != nil || min < 9 {
-		return false
-	}
-	return true
+	return nil
+}
+
+// onPath reports whether an executable is on PATH.
+func onPath(name string) bool {
+	_, err := exec.LookPath(name)
+	return err == nil
 }
 
 func promptYesNo(prompt string) bool {

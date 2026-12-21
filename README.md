@@ -153,7 +153,7 @@ serve run of a function (`-f, --function`); the run picked is printed.
 | `list-env` | List the registered environments. |
 | `config` | Print the environment's configuration, without secrets; `-p, --provider` filters by provider (`dhcore`, `s3`, `trino`, ...). |
 | `credentials` | Print the environment's credentials, renewed when needed; `-p, --provider` filters by provider. **The output contains secrets.** |
-| `init [path]` | Initialize a Python virtual environment (at `path`, default `.venv`), write `.env`, install agent templates and write a local `.dhcore.ini`, in that order. `--venv`, `--env-file`, `--agent` and `--config` select steps; `--pre` includes pre-release packages; `--overwrite` updates without asking; `--skip-gitignore` leaves `.gitignore` alone. |
+| `init [path]` | Initialize a Python virtual environment (at `path`, default `.venv`), write `.env`, install agent templates and write a local `.dhcore.ini`, in that order. `--venv`, `--env-file`, `--agent` and `--config` select steps; `--python X.Y` picks the Python version of a new venv (by default `python3` when the Core supports it, else the highest version the Core supports: uv downloads it if needed); `--pre` includes pre-release packages; `--overwrite` updates without asking; `--skip-gitignore` leaves `.gitignore` alone. |
 
 Root flags `-v, --verbose` enable verbose output. `--debug` logs each HTTP
 request's method, URL path and response status, without headers, query strings
@@ -208,6 +208,17 @@ selection flags such as `dhcli init --env-file --agent` to run only those steps.
 on the first error; completed steps are not rolled back.
 An existing venv is reused after confirmation; `--overwrite` skips the prompt and upgrades the
 selected DigitalHub packages in place without recreating the environment. Dependencies may also change.
+When the Core lists the Python versions it supports (`python_versions` in its configuration), a new
+venv uses `python3` if its version is listed; otherwise uv creates it with the highest listed
+version, downloading it if needed, or without uv the highest listed `python3.X` on `PATH` is used.
+`--python X.Y` requests a version, which must be listed. An existing venv on an unlisted version
+only gets a warning; with `--python` it must use that version. When the Core does not list them,
+`python3` 3.9 or later is used.
+If the venv cannot be created without uv (no supported Python, or no `venv` module) and uv is not
+on `PATH`, `init` offers, in a terminal, to download a pinned uv release for its own use, checked
+against its known checksum, into `$XDG_DATA_HOME/dhcli` (by default `~/.local/share/dhcli`, or
+`~/Library/Application Support/dhcli` on macOS). The Pythons it downloads are kept there too;
+your shell, `PATH` and uv settings are not changed, and later runs reuse it.
 Use `dhcli init --config` to write only the currently selected environment to `.dhcore.ini` in
 the current directory. The file may contain credentials, is owner-readable only, and should not be
 committed. An existing `.dhcore.ini` is replaced entirely only with `--overwrite`, removing any
