@@ -7,9 +7,12 @@ package pkg
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"dhcli/handlers/utils"
 
@@ -76,7 +79,7 @@ func init() {
 }
 
 func Execute() {
-	var opts []fang.Option
+	opts := []fang.Option{fang.WithErrorHandler(handleError)}
 	if version != "" {
 		opts = append(opts, fang.WithVersion(version))
 	}
@@ -84,6 +87,24 @@ func Execute() {
 	if err := fang.Execute(context.Background(), dhcli, opts...); err != nil {
 		os.Exit(1)
 	}
+}
+
+// handleError prints an error as fang does, with the message capitalized by capitalize instead of
+// fang's title case of its first word, which turns a flag name such as --python into --Python.
+func handleError(w io.Writer, styles fang.Styles, err error) {
+	styles.ErrorText = styles.ErrorText.Transform(capitalize)
+	fang.DefaultErrorHandler(w, styles, err)
+}
+
+// capitalize upper-cases the first letter of a message that starts with a lowercase letter, and
+// leaves the rest unchanged: a message starting with a flag name, or an identifier in capitals,
+// stays as it is, and so does its spacing.
+func capitalize(s string) string {
+	r, size := utf8.DecodeRuneInString(s)
+	if !unicode.IsLower(r) {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[size:]
 }
 
 // RegisterCommand adds cmd to dhcli. A command in cmd's tree that only groups subcommands
