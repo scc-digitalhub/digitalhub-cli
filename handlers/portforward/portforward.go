@@ -107,6 +107,13 @@ type Options struct {
 	Address string
 	// Port is the local port; 0 picks one.
 	Port int
+	// TCP is the service port to forward raw TCP to, over tunnels (RunTCP); 0 forwards HTTP (Run).
+	TCP int
+	// AllowRemoteBind allows a TCP forward to listen on an address other than loopback.
+	AllowRemoteBind bool
+	// Stdio carries stdin and stdout over one TCP tunnel instead of listening, for SSH's
+	// ProxyCommand.
+	Stdio bool
 }
 
 // Resolver returns the URL of the service to forward to; it is called again every

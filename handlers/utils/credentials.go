@@ -4,6 +4,7 @@
 package utils
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 
 	"dhcli/keys"
 
+	"github.com/gofrs/flock"
 	"github.com/spf13/viper"
 	"gopkg.in/ini.v1"
 )
@@ -81,7 +83,7 @@ func CheckCredentials() error {
 			if expiresAt, err := time.Parse(time.RFC3339, expiresAtStr); err == nil {
 				if time.Until(expiresAt) < 5*time.Minute {
 					logger.Info("Token already expired or expires soon, refresh ...")
-					return DoRefresh()
+					return RefreshTokens()
 				}
 			}
 		}
@@ -107,7 +109,7 @@ func CheckCredentials() error {
 
 	switch mode {
 	case authModeOAuth2:
-		return DoRefresh()
+		return RefreshTokens()
 	case authModeBasic:
 		return fmt.Errorf("authentication failed: invalid username or password")
 	default: // authModePublic
@@ -115,16 +117,41 @@ func CheckCredentials() error {
 	}
 }
 
-// RefreshTokens renews the access token for a long-running command. Unlike
+// RefreshTokens renews the access token. Unlike
 // DoRefresh it first checks the ini file: another dhcli process may already
 // have refreshed, and when refresh tokens rotate the copy held in memory is
 // then no longer valid. Tokens found there are adopted, and the grant is
 // skipped when they are still fresh.
+//
+// The check and the refresh run under the refresh lock (LockRefresh): refresh tokens are single
+// use, so two processes refreshing with the same one would leave one of them logged out.
 func RefreshTokens() error {
+	unlock := LockRefresh()
+	defer unlock()
 	if adoptStoredTokens() {
 		return nil
 	}
-	return DoRefresh()
+	return doRefresh()
+}
+
+// refreshLockWait bounds the wait for another process's refresh: a refresh takes at most the
+// token request's timeout.
+const refreshLockWait = 30 * time.Second
+
+// LockRefresh takes the lock that serializes token refreshes across dhcli processes, a lock file
+// next to the ini file, and returns its release. The operating system releases it when a process
+// ends, so a crash leaves no stale lock. When the lock cannot be taken (read-only directory,
+// another process holding it for too long), it goes on without it.
+func LockRefresh() (unlock func()) {
+	lock := flock.New(GetIniPath() + ".lock")
+	ctx, cancel := context.WithTimeout(context.Background(), refreshLockWait)
+	defer cancel()
+	ok, err := lock.TryLockContext(ctx, 100*time.Millisecond)
+	if err != nil || !ok {
+		logger.Debug(fmt.Sprintf("Refreshing without the refresh lock %s: %v", lock.Path(), err))
+		return func() {}
+	}
+	return func() { _ = lock.Unlock() }
 }
 
 // adoptStoredTokens loads the tokens of the current environment from the ini
@@ -159,8 +186,14 @@ func adoptStoredTokens() bool {
 }
 
 // DoRefresh performs a refresh_token grant against the OAuth2 token endpoint
-// and persists the resulting tokens to viper and the ini file.
+// and persists the resulting tokens to viper and the ini file, under the refresh lock.
 func DoRefresh() error {
+	unlock := LockRefresh()
+	defer unlock()
+	return doRefresh()
+}
+
+func doRefresh() error {
 	logger.Info(fmt.Sprintf("Refreshing credentials for %v ...", viper.GetString(keys.DhCoreEndpoint)))
 
 	refreshToken := viper.GetString(keys.DhCoreRefreshToken)

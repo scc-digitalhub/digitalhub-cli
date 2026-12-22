@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/go-stomp/stomp/v3 v3.2.1
+	github.com/gofrs/flock v0.13.2
 	github.com/google/jsonschema-go v0.4.4
 	github.com/gorilla/websocket v1.5.3
 	gopkg.in/ini.v1 v1.68.0
@@ -62,7 +63,7 @@ require (
 	github.com/spf13/viper v1.21.0
 	github.com/subosito/gotenv v1.6.0
 	github.com/xo/terminfo v1.3.1 // indirect
-	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/sys v0.50.0
 	golang.org/x/text v0.44.0 // indirect
 	sigs.k8s.io/yaml v1.6.0
 )

@@ -21,5 +21,8 @@ func PortForward(ctx context.Context, env *environment.Env, errw io.Writer, id s
 	if id, err = (Serving{ID: id, Name: o.Name, Function: o.Function}).Select(ctx, env, errw, project); err != nil {
 		return err
 	}
+	if o.TCP != 0 {
+		return portforward.RunTCP(ctx, env, ServiceResolver(env, project, id), o)
+	}
 	return portforward.Run(ctx, env, ServiceResolver(env, project, id), o)
 }
