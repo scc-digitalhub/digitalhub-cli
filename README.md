@@ -141,6 +141,17 @@ Upload progress is shown on a terminal; with `-v` a line per file is kept.
 `proxy` and `port-forward` select the run by id, by name (`-n`), or as the latest `RUNNING`
 serve run of a function (`-f, --function`); the run picked is printed.
 
+`port-forward --tcp <port>` forwards raw TCP to that port of the service instead of HTTP, for SSH,
+databases and other TCP protocols: `dhcli port-forward <run-id> -p my-project --tcp 5432 -l 15432`,
+then `psql -h localhost -p 15432`. It listens on `127.0.0.1` and `::1`; another address needs
+`--allow-remote-bind`. Each local connection opens its own tunnel through the proxy, and lasts
+until the credentials it was opened with expire (the time is printed when it opens); new
+connections use renewed credentials. With `--stdio` it listens on nothing and carries stdin and
+stdout over one tunnel, for SSH: `ProxyCommand dhcli port-forward <run-id> -p my-project --tcp %p --stdio`.
+It needs a proxy that serves TCP tunnels (digitalhub-proxy
+1.0 or later, with tunnels enabled); against an older proxy it stops with a message, and the HTTP
+`port-forward` keeps working.
+
 ### Environments and workspace
 
 | Command | Description |

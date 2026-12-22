@@ -5,7 +5,10 @@
 package environment
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"dhcli/handlers/utils"
@@ -35,6 +38,8 @@ type TokenSource struct {
 	refreshAt time.Time // zero: never refresh proactively
 	retryAt   time.Time // no refresh attempt before this instant
 	lastErr   error
+	margin    time.Duration // renew this long before expiry; 0: tokenRefreshMargin
+	forced    bool          // Invalidate asked for a renewal
 
 	refresh func() error
 	now     func() time.Time
@@ -42,9 +47,31 @@ type TokenSource struct {
 
 // NewTokenSource returns a TokenSource on the environment's credentials.
 func NewTokenSource() *TokenSource {
-	ts := &TokenSource{refresh: utils.RefreshTokens, now: time.Now}
+	return NewTokenSourceWithMargin(0)
+}
+
+// NewTokenSourceWithMargin is NewTokenSource renewing the token margin before it expires
+// (0: the default margin). TCP tunnels use a longer margin: a tunnel lasts until the token
+// it was opened with expires, so a new tunnel is opened with a token that has some life left.
+func NewTokenSourceWithMargin(margin time.Duration) *TokenSource {
+	ts := &TokenSource{refresh: utils.RefreshTokens, now: time.Now, margin: margin}
 	ts.load()
 	return ts
+}
+
+// ExpiresAt returns when the current token expires; zero when unknown.
+func (ts *TokenSource) ExpiresAt() time.Time { return ts.expiresAt }
+
+// Invalidate makes the next Token call renew the token, after rejected was refused (401). It
+// does nothing when the current token is no longer rejected: it was renewed meanwhile, for
+// another caller refused at the same time. The refresh adopts a token another process stored
+// before asking Core for a new one, and failed attempts are still throttled.
+func (ts *TokenSource) Invalidate(rejected string) {
+	if ts.token != rejected {
+		return
+	}
+	ts.refreshAt = ts.now()
+	ts.forced = true
 }
 
 // load reads the current token and its expiry from Viper and schedules the
@@ -74,10 +101,41 @@ func (ts *TokenSource) load() {
 	// Renew ahead of expiry, but never earlier than half the remaining
 	// lifetime, so short-lived tokens are not refreshed on every request.
 	lead := tokenRefreshMargin
-	if remaining := ts.expiresAt.Sub(now); remaining < 2*lead {
+	lifetime := time.Duration(0)
+	if ts.margin > 0 {
+		// An explicit margin holds for a token loaded with less life left, which is renewed at
+		// once: it is halved on the token's whole lifetime, from its claims, not on what is left.
+		lead, lifetime = ts.margin, tokenLifetime(ts.token)
+	}
+	if lifetime > 0 {
+		if lifetime < 2*lead {
+			lead = lifetime / 2
+		}
+	} else if remaining := ts.expiresAt.Sub(now); remaining < 2*lead {
 		lead = max(remaining/2, 0)
 	}
 	ts.refreshAt = ts.expiresAt.Add(-lead)
+}
+
+// tokenLifetime returns the lifetime of a JWT, exp - iat from its claims (not verified); 0
+// when the token is not a JWT or carries neither.
+func tokenLifetime(token string) time.Duration {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return 0
+	}
+	b, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return 0
+	}
+	var claims struct {
+		Exp float64 `json:"exp"`
+		Iat float64 `json:"iat"`
+	}
+	if json.Unmarshal(b, &claims) != nil || claims.Exp <= claims.Iat || claims.Iat <= 0 {
+		return 0
+	}
+	return time.Duration((claims.Exp - claims.Iat) * float64(time.Second))
 }
 
 // Token returns a valid access token, refreshing it first when it is about to
@@ -88,10 +146,17 @@ func (ts *TokenSource) Token() (string, error) {
 
 	if !ts.refreshAt.IsZero() && !now.Before(ts.refreshAt) && !now.Before(ts.retryAt) {
 		logger := utils.GetGlobalLogger()
-		prevExpiry := ts.expiresAt
+		prevExpiry, prevToken, forced := ts.expiresAt, ts.token, ts.forced
+		ts.forced = false
 		err := ts.refresh()
 		// Reload even on error: tokens may have been renewed but not persisted.
 		ts.load()
+		if ts.margin > 0 && err == nil && ts.token != prevToken && !now.Before(ts.refreshAt) {
+			// Adopted a token another process stored, which expires within the margin too:
+			// that refresh skips the adoption and asks Core.
+			err = ts.refresh()
+			ts.load()
+		}
 
 		switch {
 		case err == nil && !ts.expiresAt.After(prevExpiry):
@@ -100,7 +165,7 @@ func (ts *TokenSource) Token() (string, error) {
 			ts.refreshAt = time.Time{}
 			ts.lastErr = nil
 			logger.Debug("Access token refreshed (expiry unknown)")
-		case !now.Before(ts.refreshAt):
+		case !now.Before(ts.refreshAt) || (forced && err != nil && ts.token == prevToken):
 			// Still due: the refresh did not produce a fresh token.
 			ts.retryAt = now.Add(tokenRefreshRetryInterval)
 			ts.lastErr = err

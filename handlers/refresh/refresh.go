@@ -38,6 +38,10 @@ func Run() error {
 		}
 	}
 
+	// Refresh tokens are single use: no other dhcli process refreshes meanwhile.
+	unlock := utils.LockRefresh()
+	defer unlock()
+
 	data := url.Values{}
 	data.Set("grant_type", "refresh_token")
 	data.Set("client_id", viper.GetString(keys.DhCoreClientId))

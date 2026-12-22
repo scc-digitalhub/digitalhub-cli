@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
@@ -60,10 +61,43 @@ func LoadIni(createOnMissing bool) (*ini.File, error) {
 
 // SaveIni writes the ini file.
 func SaveIni(cfg *ini.File) error {
-	if err := cfg.SaveTo(GetIniPath()); err != nil {
+	if err := WriteIni(cfg, GetIniPath()); err != nil {
 		return fmt.Errorf("update ini file: %w", err)
 	}
 	return nil
+}
+
+// WriteIni writes cfg to path atomically: to a temporary file in the same directory, then
+// renamed over path, so another dhcli process never reads a half-written file. An existing
+// file keeps its permissions; a new one is readable by its owner only. A symbolic link is
+// followed, and the file it points to is replaced.
+func WriteIni(cfg *ini.File, path string) error {
+	if target, err := filepath.EvalSymlinks(path); err == nil {
+		path = target
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name()) // after the rename, there is nothing left to remove
+	if info, err := os.Stat(path); err == nil {
+		if err := tmp.Chmod(info.Mode().Perm()); err != nil {
+			tmp.Close()
+			return err
+		}
+	}
+	if _, err := cfg.WriteTo(tmp); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 func ReflectValue(v interface{}) string {
@@ -177,4 +211,15 @@ func FetchConfig(configURL string) (map[string]interface{}, error) {
 		return nil, err
 	}
 	return config, nil
+}
+
+// Version is the dhcli version, set at startup; empty in a development build.
+var Version string
+
+// UserAgent is the User-Agent dhcli sends where a protocol asks for one: dhcli/<version>.
+func UserAgent() string {
+	if Version == "" {
+		return "dhcli/dev"
+	}
+	return "dhcli/" + Version
 }

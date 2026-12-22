@@ -80,6 +80,7 @@ func init() {
 
 func Execute() {
 	opts := []fang.Option{fang.WithErrorHandler(handleError)}
+	utils.Version = version
 	if version != "" {
 		opts = append(opts, fang.WithVersion(version))
 	}

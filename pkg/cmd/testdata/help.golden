@@ -736,11 +736,14 @@ aliases: runs
 ## dhcli port-forward
 dhcli port-forward [run-id] [flags]
 Forward a local port to the service a run exposes
-      --address string    local address: an IP address or localhost; any non-loopback address lets other hosts use the service with your credentials (default "127.0.0.1")
-  -f, --function string   the latest RUNNING serve run of this function, instead of an id
-  -l, --local-port int    local port (default: a free one)
-  -n, --name string       the latest RUNNING serve run with this name, instead of an id
-  -p, --project string    project (default $PROJECT_NAME)
+      --address string                   local address: an IP address or localhost; any non-loopback address lets other hosts use the service with your credentials (default "127.0.0.1")
+      --allow-remote-bind[=true|false]   with --tcp, allow an --address other than loopback: other hosts then use the service with your credentials
+  -f, --function string                  the latest RUNNING serve run of this function, instead of an id
+  -l, --local-port int                   local port (default: a free one)
+  -n, --name string                      the latest RUNNING serve run with this name, instead of an id
+  -p, --project string                   project (default $PROJECT_NAME)
+      --stdio[=true|false]               with --tcp, carry stdin and stdout over one tunnel instead of listening, for SSH's ProxyCommand
+      --tcp int                          forward raw TCP to this port of the service, over tunnels, instead of HTTP
 
 ## dhcli proxy
 dhcli proxy [run-id] [flags]

@@ -71,7 +71,7 @@ func PersistToIni(iniPath, envName string, additionalKeys []string) error {
 	if !cfg.Section("DEFAULT").HasKey(keys.CurrentEnvironment) {
 		cfg.Section("DEFAULT").Key(keys.CurrentEnvironment).SetValue(envName)
 	}
-	return cfg.SaveTo(iniPath)
+	return WriteIni(cfg, iniPath)
 }
 
 // PersistCurrentEnv is a convenience wrapper around PersistToIni that resolves

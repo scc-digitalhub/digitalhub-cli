@@ -8,7 +8,9 @@ package proxy
 
 import (
 	"context"
+	"crypto/rand"
 	"embed"
+	"encoding/base64"
 	"fmt"
 	"html/template"
 	"net"
@@ -137,15 +139,27 @@ func startBrowserProxyServer(
 		ReadTimeout:       15 * time.Second,
 	}
 
-	// loopback only: the page carries the user's token
-	ln, listenErr := net.Listen("tcp", "127.0.0.1:0")
+	// Loopback only: the page carries the user's token. The page is opened as localhost, the
+	// loopback origin proxies accept at /auth, on both addresses localhost may resolve to.
+	listeners, listenErr := utils.ListenSamePort(utils.LoopbackAddresses, 0)
 	if listenErr != nil {
 		cancel()
 		return "", nil, nil, fmt.Errorf("failed to bind local port: %w", listenErr)
 	}
 
-	port := ln.Addr().(*net.TCPAddr).Port
-	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
+	// The page answers at a random path only: another local program that finds the port cannot
+	// fetch the token by asking for /. The path is not part of the origin the proxy checks.
+	secret := make([]byte, 16)
+	if _, err := rand.Read(secret); err != nil {
+		cancel()
+		for _, ln := range listeners {
+			ln.Close()
+		}
+		return "", nil, nil, err
+	}
+	pagePath := "/" + base64.RawURLEncoding.EncodeToString(secret) + "/"
+	port := listeners[0].Addr().(*net.TCPAddr).Port
+	url := fmt.Sprintf("http://localhost:%d%s", port, pagePath)
 
 	done := make(chan struct{})
 	doneOnce := sync.Once{}
@@ -163,6 +177,10 @@ func startBrowserProxyServer(
 	}
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != pagePath {
+			http.NotFound(w, r) // not the page: the server keeps waiting for the browser
+			return
+		}
 		// Ignore requests that arrive after shutdown has been initiated
 		select {
 		case <-ctx.Done():
@@ -191,12 +209,9 @@ func startBrowserProxyServer(
 		go stopFn()
 	})
 
-	ready := make(chan struct{})
-	go func() {
-		close(ready)
-		_ = srv.Serve(ln)
-	}()
-	<-ready
+	for _, ln := range listeners {
+		go func() { _ = srv.Serve(ln) }()
+	}
 
 	// Auto-stop when the timeout fires
 	go func() {
