@@ -301,8 +301,6 @@ func startAuthCodeServer(
 	timeout time.Duration,
 ) (string, <-chan OAuthResult, func(), error) {
 
-	const maxPortRetries = 5
-
 	out := make(chan OAuthResult, 1)
 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -317,25 +315,17 @@ func startAuthCodeServer(
 	}
 
 	// -------------------------
-	// PORT BINDING (retry safe)
+	// PORT BINDING
 	// -------------------------
-	var ln net.Listener
-	var err error
-
-	for i := 0; i < maxPortRetries; i++ {
-		ln, err = net.Listen("tcp", ":0")
-		if err == nil {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-
-	if ln == nil {
+	// Loopback only, on both addresses localhost may resolve to: the redirect URI names
+	// localhost, and the browser may pick either. Other hosts cannot reach the callback.
+	listeners, err := utils.ListenSamePort(utils.LoopbackAddresses, 0)
+	if err != nil {
 		cancel()
-		return "", nil, nil, fmt.Errorf("failed to bind local port")
+		return "", nil, nil, fmt.Errorf("failed to bind local port: %w", err)
 	}
 
-	port := ln.Addr().(*net.TCPAddr).Port
+	port := listeners[0].Addr().(*net.TCPAddr).Port
 	redirectURI := fmt.Sprintf("http://localhost:%d/callback", port)
 
 	// -------------------------
@@ -428,14 +418,9 @@ func startAuthCodeServer(
 	// -------------------------
 	// SERVER START (race-safe)
 	// -------------------------
-	ready := make(chan struct{})
-
-	go func() {
-		close(ready)
-		_ = srv.Serve(ln)
-	}()
-
-	<-ready
+	for _, ln := range listeners {
+		go func() { _ = srv.Serve(ln) }()
+	}
 
 	// auto-stop on timeout
 	go func() {
