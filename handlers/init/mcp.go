@@ -33,15 +33,19 @@ type mcpServer struct {
 	URL           string            `json:"url"`
 	Headers       map[string]string `json:"headers,omitempty"`
 	HeadersHelper string            `json:"headersHelper,omitempty"`
+	// OAuthClientID is the Core's public client, for the clients that sign in themselves once
+	// the token expires (VS Code Copilot): Core has no dynamic client registration.
+	OAuthClientID string `json:"oauthClientId,omitempty"`
 }
 
 // writeMCPConfig adds the Core MCP server to the MCP client configuration at path, named after
 // the Core, with the current access token as its Authorization header and a headers helper that
-// prints a renewed one (`dhcli credentials -p mcp -o json`) for the clients that run it. It
+// prints a renewed one (`dhcli credentials -p mcp -o json`) for the clients that run it, and the
+// Core's public OAuth client for the clients that sign in themselves (oauthClientId). It
 // reports whether it wrote the file: when the Core publishes no MCP endpoint, the step is an
 // error if required, otherwise it is skipped.
 func writeMCPConfig(path, env string, overwrite, required bool) (bool, error) {
-	utils.EnsureEnvironmentKeys(keys.DhCoreMcpEndpoint)
+	utils.EnsureEnvironmentKeys(keys.DhCoreMcpEndpoint, keys.DhCoreClientId)
 	url := viper.GetString(keys.DhCoreMcpEndpoint)
 	if url == "" {
 		if required {
@@ -61,7 +65,7 @@ func writeMCPConfig(path, env string, overwrite, required bool) (bool, error) {
 	if name == "" {
 		return false, errors.New("the Core has no name; register and select an environment first")
 	}
-	server := mcpServer{Type: "http", URL: url}
+	server := mcpServer{Type: "http", URL: url, OAuthClientID: viper.GetString(keys.DhCoreClientId)}
 	if token := viper.GetString(keys.DhCoreAccessToken); token != "" {
 		server.Headers = map[string]string{"Authorization": "Bearer " + token}
 		server.HeadersHelper = headersHelper(env)

@@ -43,7 +43,7 @@ Copy this checklist and tick it off:
 ## Procedure B: Recover from 401 or 403
 
 1. **dhcli** answers 401: `dhcli refresh`. If that fails, log in again (step 3 above).
-2. **Core's MCP tools** answer 401 or 403, or the server is disconnected: Claude Code renews the token itself through the entry's `headersHelper`, once dhcli has a valid login (step 1). Other clients keep the written token: ask the user to run `dhcli init --mcp --overwrite`, then to reload the MCP servers. Never copy the token anywhere.
+2. **Core's MCP tools** answer 401 or 403, or the server is disconnected: Claude Code renews the token itself through the entry's `headersHelper`, once dhcli has a valid login (step 1). Clients that sign in themselves (VS Code Copilot shows an **Authenticate** action on the server): ask the user to use it. Otherwise, or if the sign-in fails, ask them to run `dhcli init --mcp --overwrite`, then to reload the MCP servers. Never copy the token anywhere.
 3. **403 on one project or action only** is a permission, not an expired login: tell the user which operation was refused.
 
 ## Procedure C: Switch to Another Core

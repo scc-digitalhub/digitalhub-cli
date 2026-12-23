@@ -253,7 +253,10 @@ publishes `dhcore_mcp_endpoint` (without step flags, the step is skipped otherwi
 named after the Core and carries the current access token as its `Authorization` header; the token
 expires, so the entry also has a `headersHelper`, `dhcli credentials -e <env> -p mcp -o json`, which
 prints a renewed header: Claude Code runs it on each connection and after a 401 or 403. Clients
-without `headersHelper` keep the written token: run `dhcli init --mcp --overwrite` to renew it.
+without `headersHelper` keep the written token; the entry's `oauthClientId`, the Core's public
+client, lets those that sign in themselves (VS Code Copilot) log in to the Core when it expires,
+since the Core has no dynamic client registration. Otherwise run `dhcli init --mcp --overwrite`
+to renew it.
 Other servers in the file are kept; an existing server with the Core's name is replaced only with
 `--overwrite`. The file is owner-readable only and should not be committed.
 As the final step, `init` creates or updates `.gitignore` with the output paths of the selected

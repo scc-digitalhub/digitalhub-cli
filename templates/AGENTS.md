@@ -34,7 +34,7 @@ Every object has the same shape, whatever the client:
 
 - **Core's MCP server**, when connected (`dhcli init --mcp` adds it to `.mcp.json`, named after the Core), is the tool for every operation on platform objects: `describe` (schemas, actions, states: call it before `create` and `perform`), `list`, `get` (views: `relationships`, `metrics`, `files`, `extensions`, `logs`, `resource-metrics`), `create`, `update`, `delete`, `perform`. Use it instead of `dhcli`, also where a skill shows a `dhcli` command. A run object sets `spec.task` (`<kind>+<action>`) and `spec.function` (or `spec.workflow`), `<kind>://<project>/<name>:<id>`.
 - **`dhcli`** does what the server does not: environments and login (`register`, `login`, `use`, `init`), file transfers (`upload`, `download`), secret values (`create secret`), service access (`services`, `port-forward`, `proxy`); and everything when the server is not connected (`dhcli <command> --help`). `dhcli run` sets `spec.task` and `spec.function` itself.
-- **Expired access**: if the server is disconnected or answers 401 or 403, ask the user to run `dhcli init --mcp --overwrite` (after `dhcli login`, if `dhcli` asks for it) and to reload the MCP servers. Never copy the token anywhere.
+- **Expired access**: if the server is disconnected or answers 401 or 403, and the client signs in itself (VS Code Copilot shows an **Authenticate** action on the server), ask the user to use it. Otherwise, or if the sign-in fails, ask them to run `dhcli init --mcp --overwrite` (after `dhcli login`, if `dhcli` asks for it) and to reload the MCP servers. Never copy the token anywhere.
 
 ## Documentation
 
